@@ -59,6 +59,7 @@ type StoredProfileConfig = Pick<
   | 'permissions'
   | 'codex'
   | 'pi'
+  | 'antigravity'
   | 'attachments'
   | 'comments'
   | 'meeting'
@@ -99,6 +100,7 @@ function serializeProfileConfig(profile: ProfileConfig): StoredProfileConfig {
     permissions: profile.permissions,
     ...(profile.codex ? { codex: profile.codex } : {}),
     ...(profile.pi ? { pi: profile.pi } : {}),
+    ...(profile.antigravity ? { antigravity: profile.antigravity } : {}),
     attachments: profile.attachments,
     comments: {},
     meeting: profile.meeting,

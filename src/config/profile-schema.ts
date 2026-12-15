@@ -17,21 +17,22 @@ import {
  * A local CLI coding agent the bridge can drive. Each kind gets its own
  * adapter under `src/agent/<kind>/` and its own config block on the profile.
  */
-export type AgentKind = 'claude' | 'codex' | 'pi';
+export type AgentKind = 'claude' | 'codex' | 'pi' | 'antigravity';
 
 /** Every supported agent kind, in the order the pickers present them. */
-export const AGENT_KINDS: readonly AgentKind[] = ['claude', 'codex', 'pi'];
+export const AGENT_KINDS: readonly AgentKind[] = ['claude', 'codex', 'pi', 'antigravity'];
 
 /** Human-facing name for an agent kind, for CLI output and error messages. */
 export const AGENT_DISPLAY_NAMES: Record<AgentKind, string> = {
   claude: 'Claude Code',
   codex: 'Codex CLI',
   pi: 'Pi',
+  antigravity: 'Antigravity',
 };
 
 /** Runtime guard for values read back from config/registry/lock files. */
 export function isAgentKind(value: unknown): value is AgentKind {
-  return value === 'claude' || value === 'codex' || value === 'pi';
+  return value === 'claude' || value === 'codex' || value === 'pi' || value === 'antigravity';
 }
 
 export type SandboxMode = CodexSandboxMode;
@@ -97,6 +98,21 @@ export interface PiConfig {
    * line with the other adapters' full-access defaults.
    */
   approveProject?: boolean;
+}
+
+/**
+ * Antigravity (`agy` CLI) profile settings. Inherits the user's `~/.gemini/antigravity-cli`
+ * directory by default so existing account auth and settings are reused.
+ */
+export interface AntigravityConfig {
+  binaryPath: string;
+  realpath?: string;
+  version?: string;
+  sha256?: string;
+  owner?: number;
+  mode?: number;
+  /** Optional settings JSON path or inline JSON passed via `--settings`. */
+  settingsPath?: string;
 }
 
 export interface AttachmentConfig {
@@ -209,6 +225,7 @@ export interface ProfileConfig {
   permissionSource?: PermissionSource;
   codex?: CodexConfig;
   pi?: PiConfig;
+  antigravity?: AntigravityConfig;
   attachments: AttachmentConfig;
   comments: CommentConfig;
   /** In-meeting agent settings. See {@link MeetingConfig}. */
@@ -254,6 +271,7 @@ export interface CreateDefaultProfileConfigInput {
   permissions?: Partial<PermissionConfig>;
   codex?: CodexConfig;
   pi?: PiConfig;
+  antigravity?: AntigravityConfig;
   secrets?: SecretsConfig;
 }
 
@@ -290,6 +308,7 @@ export function normalizeProfileConfig(input: unknown): ProfileConfig {
     permissions?: Partial<PermissionConfig>;
     codex?: CodexConfig & { flags?: unknown };
     pi?: PiConfig & { flags?: unknown };
+    antigravity?: AntigravityConfig;
     attachments?: Partial<AttachmentConfig>;
     comments?: unknown;
     meeting?: unknown;
@@ -300,7 +319,7 @@ export function normalizeProfileConfig(input: unknown): ProfileConfig {
     throw new Error('profile schemaVersion must be 2');
   }
   if (!isAgentKind(raw.agentKind)) {
-    throw new Error('agentKind must be claude, codex or pi');
+    throw new Error('agentKind must be claude, codex, pi or antigravity');
   }
   const accounts = normalizeAccounts(raw.accounts);
   if (raw.agentKind === 'codex' && !raw.codex) {
@@ -308,6 +327,9 @@ export function normalizeProfileConfig(input: unknown): ProfileConfig {
   }
   if (raw.agentKind === 'pi' && !raw.pi) {
     throw new Error('pi profile requires pi configuration');
+  }
+  if (raw.agentKind === 'antigravity' && !raw.antigravity) {
+    throw new Error('antigravity profile requires antigravity configuration');
   }
 
   const preferences = normalizePreferences(raw.preferences);
@@ -339,6 +361,7 @@ export function normalizeProfileConfig(input: unknown): ProfileConfig {
     permissionSource,
     ...(raw.codex ? { codex: normalizeCodex(raw.codex) } : {}),
     ...(raw.pi ? { pi: normalizePi(raw.pi) } : {}),
+    ...(raw.antigravity ? { antigravity: normalizeAntigravity(raw.antigravity) } : {}),
     attachments: {
       maxCount: numberOr(raw.attachments?.maxCount, 10),
       maxBytes: numberOr(raw.attachments?.maxBytes, 100 * 1024 * 1024),
@@ -446,9 +469,16 @@ function normalizeCodex(input: CodexConfig & { flags?: unknown }): CodexConfig {
   return codex;
 }
 
+function requireBinaryPath(value: unknown, agent: string): string {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new Error(`${agent}.binaryPath must be a non-empty string`);
+  }
+  return value;
+}
+
 function normalizePi(input: PiConfig): PiConfig {
   return {
-    binaryPath: input.binaryPath,
+    binaryPath: requireBinaryPath(input.binaryPath, 'pi'),
     ...(typeof input.realpath === 'string' ? { realpath: input.realpath } : {}),
     ...(typeof input.version === 'string' ? { version: input.version } : {}),
     ...(typeof input.sha256 === 'string' ? { sha256: input.sha256 } : {}),
@@ -459,6 +489,20 @@ function normalizePi(input: PiConfig): PiConfig {
       : {}),
     inheritAgentDir: input.inheritAgentDir !== false,
     approveProject: input.approveProject !== false,
+  };
+}
+
+function normalizeAntigravity(input: AntigravityConfig): AntigravityConfig {
+  return {
+    binaryPath: requireBinaryPath(input.binaryPath, 'antigravity'),
+    ...(typeof input.realpath === 'string' ? { realpath: input.realpath } : {}),
+    ...(typeof input.version === 'string' ? { version: input.version } : {}),
+    ...(typeof input.sha256 === 'string' ? { sha256: input.sha256 } : {}),
+    ...(typeof input.owner === 'number' ? { owner: input.owner } : {}),
+    ...(typeof input.mode === 'number' ? { mode: input.mode } : {}),
+    ...(typeof input.settingsPath === 'string' && input.settingsPath.trim()
+      ? { settingsPath: input.settingsPath.trim() }
+      : {}),
   };
 }
 

@@ -2,8 +2,12 @@ import type { AccessMode } from '../config/permissions';
 import type { ProfileConfig } from '../config/profile-schema';
 import { BRIDGE_SYSTEM_PROMPT } from './bridge-system-prompt';
 
-export type AgentCapabilityId = 'claude' | 'codex' | 'pi';
-export type AgentSessionKind = 'claude-session' | 'codex-thread' | 'pi-session';
+export type AgentCapabilityId = 'claude' | 'codex' | 'pi' | 'antigravity';
+export type AgentSessionKind =
+  | 'claude-session'
+  | 'codex-thread'
+  | 'pi-session'
+  | 'antigravity-session';
 export type PromptInjectionMode = 'append-system-prompt' | 'stdin-prefix';
 
 export interface AgentCapability {
@@ -81,12 +85,39 @@ export function piCapability(profile: Pick<ProfileConfig, 'permissions'>): Agent
 }
 
 /**
+ * Antigravity (`agy` CLI) resumes by conversation id (`--resume`), keeps its
+ * transcripts in `~/.gemini/antigravity-cli`, and takes the bridge system
+ * prompt prefixed into the stdin JSON message content.
+ */
+export function antigravityCapability(
+  profile: Pick<ProfileConfig, 'permissions'>,
+): AgentCapability {
+  const maxAccess = profile.permissions.maxAccess;
+  return {
+    agentId: 'antigravity',
+    sessionKind: 'antigravity-session',
+    promptInjection: 'stdin-prefix',
+    systemPrompt: BRIDGE_SYSTEM_PROMPT,
+    supportsNativeHistory: true,
+    callback: {
+      marker: '__bridge_cb',
+      legacyMarkers: [],
+    },
+    permissions: {
+      maxAccess,
+    },
+  };
+}
+
+/**
  * The single place that maps a profile's agent kind to its capability, so
  * callers never have to re-derive it with a ternary (and can't forget a new
  * agent kind when one is added).
  */
 export function capabilityForProfile(profile: Pick<ProfileConfig, 'agentKind' | 'permissions'>): AgentCapability {
   switch (profile.agentKind) {
+    case 'antigravity':
+      return antigravityCapability(profile);
     case 'codex':
       return codexCapability(profile);
     case 'pi':
@@ -98,7 +129,7 @@ export function capabilityForProfile(profile: Pick<ProfileConfig, 'agentKind' | 
 
 /**
  * True when the agent identifies its resumable conversation by a thread/session
- * id stored on the session catalog (`codex`, `pi`) rather than by Claude Code's
+ * id stored on the session catalog (`codex`, `pi`, `antigravity`) rather than by Claude Code's
  * session-id store. Those agents resume through `AgentRunOptions.threadId`.
  */
 export function usesThreadSession(

@@ -1,3 +1,4 @@
+import { AntigravityAdapter } from '../agent/antigravity/adapter';
 import { ClaudeAdapter } from '../agent/claude/adapter';
 import { CodexAdapter } from '../agent/codex/adapter';
 import { PiAdapter } from '../agent/pi/adapter';
@@ -34,6 +35,18 @@ export function createRuntimeAgent(
             : {}),
         }
       : undefined;
+  if (profileConfig.agentKind === 'antigravity') {
+    const antigravity = profileConfig.antigravity;
+    if (!antigravity?.binaryPath) {
+      throw new Error('antigravity profile requires antigravity.binaryPath');
+    }
+    return new AntigravityAdapter({
+      binary: antigravity.binaryPath,
+      accessMode: profileConfig.permissions.defaultAccess,
+      ...(antigravity.settingsPath ? { settingsPath: antigravity.settingsPath } : {}),
+      larkChannel,
+    });
+  }
   if (profileConfig.agentKind === 'pi') {
     const pi = profileConfig.pi;
     if (!pi?.binaryPath) {

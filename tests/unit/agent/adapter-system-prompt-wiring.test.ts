@@ -16,6 +16,7 @@ import {
   buildBridgeSystemPrompt,
   prefixBridgeSystemPrompt,
 } from '../../../src/agent/bridge-system-prompt';
+import { AntigravityAdapter } from '../../../src/agent/antigravity/adapter';
 import { ClaudeAdapter } from '../../../src/agent/claude/adapter';
 import { CodexAdapter } from '../../../src/agent/codex/adapter';
 import { PiAdapter } from '../../../src/agent/pi/adapter';
@@ -159,4 +160,45 @@ describe('PiAdapter system prompt wiring', () => {
     expect(flagIndex).toBeGreaterThan(-1);
     return readFileSync(args[flagIndex + 1] as string, 'utf8');
   }
+});
+
+describe('AntigravityAdapter system prompt wiring', () => {
+  it('prefixes the stdin JSON message content with the identity-aware bridge prompt', async () => {
+    const child = fakeChild();
+    spawnMock.spawnProcess.mockReturnValue(child);
+    const adapter = new AntigravityAdapter({ binary: '/usr/local/bin/agy' });
+    adapter.setBotIdentity({ openId: 'ou_bot_self', name: 'AgyBot' });
+
+    adapter.run({ runId: 'r1', prompt: 'hi', cwd: '/tmp' });
+
+    const stdin = JSON.parse(await readAll(child.stdin)) as {
+      event?: string;
+      message?: { content?: string };
+    };
+    expect(stdin).toEqual({
+      event: 'user',
+      message: {
+        content: prefixBridgeSystemPrompt('hi', { openId: 'ou_bot_self', name: 'AgyBot' }),
+      },
+    });
+  });
+
+  it('falls back to the base system prompt when no identity was set', async () => {
+    const child = fakeChild();
+    spawnMock.spawnProcess.mockReturnValue(child);
+    const adapter = new AntigravityAdapter({ binary: '/usr/local/bin/agy' });
+
+    adapter.run({ runId: 'r1', prompt: 'hi', cwd: '/tmp' });
+
+    const stdin = JSON.parse(await readAll(child.stdin)) as {
+      event?: string;
+      message?: { content?: string };
+    };
+    expect(stdin).toEqual({
+      event: 'user',
+      message: {
+        content: prefixBridgeSystemPrompt('hi', undefined),
+      },
+    });
+  });
 });

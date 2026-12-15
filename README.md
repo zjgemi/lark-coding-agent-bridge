@@ -1,6 +1,6 @@
 # lark-channel-bridge
 
-A lightweight bot that bridges Feishu / Lark messenger with your local Claude Code, Codex CLI or Pi. Run one command, scan a QR code to bind a PersonalAgent app, and talk to your local coding agent from chat.
+A lightweight bot that bridges Feishu / Lark messenger with your local Claude Code, Codex CLI, Pi or Antigravity. Run one command, scan a QR code to bind a PersonalAgent app, and talk to your local coding agent from chat.
 
 [中文 README](./README.zh.md)
 
@@ -8,7 +8,7 @@ For a product walkthrough, see the [Feishu document](https://larkcommunity.feish
 
 ## What it does
 
-- Forwards Feishu / Lark messages to a local Claude Code, Codex CLI or Pi agent. Send a DM directly, or `@bot` in a group.
+- Forwards Feishu / Lark messages to a local Claude Code, Codex CLI, Pi or Antigravity agent. Send a DM directly, or `@bot` in a group.
 - **Streaming card**: text replies and tool calls update on one Lark card in real time.
 - **COT process messages**: optionally send a process message with agent progress text and tool calls, then send the final answer separately.
 - **Session continuity**: each chat, topic, or document comment thread keeps its own session.
@@ -24,6 +24,7 @@ For a product walkthrough, see the [Feishu document](https://larkcommunity.feish
   - Claude Code: `claude`, see https://docs.anthropic.com/en/docs/claude-code/quickstart
   - Codex CLI: `codex`, see https://developers.openai.com/codex/cli
   - Pi: `pi`, see https://pi.dev
+  - Antigravity: `agy`, see https://antigravity.google/docs/getting-started
 - A Feishu / Lark **PersonalAgent** app. The first-run QR wizard can create and bind one for you.
 
 ## Install
@@ -89,7 +90,7 @@ Platform mapping:
 
 Daemon logs are under `~/.lark-channel/profiles/<profile>/logs/daemon/`.
 
-### Multiple profiles: Claude, Codex and Pi
+### Multiple profiles: Claude, Codex, Pi and Antigravity
 
 By default, the bridge starts with the currently selected profile. Use `profile use <name>` to change it. Each profile keeps its own app credentials, sessions, working directories, and logs. Create multiple profiles only when you need to connect multiple PersonalAgent apps, or run Claude and Codex as separate bots:
 
@@ -97,6 +98,7 @@ By default, the bridge starts with the currently selected profile. Use `profile 
 lark-channel-bridge start --profile claude --agent claude
 lark-channel-bridge start --profile codex --agent codex
 lark-channel-bridge start --profile pi --agent pi
+lark-channel-bridge start --profile antigravity --agent antigravity
 ```
 
 For example, to restart only the Codex bot:
@@ -111,8 +113,8 @@ lark-channel-bridge status --profile codex
 ### Host CLI
 
 ```text
-lark-channel-bridge run [--profile <name>] [--agent claude|codex|pi] [--workspace <path>] [-c <config>]
-lark-channel-bridge migrate [--profile <name>] [--agent claude|codex|pi]
+lark-channel-bridge run [--profile <name>] [--agent claude|codex|pi|antigravity] [--workspace <path>] [-c <config>]
+lark-channel-bridge migrate [--profile <name>] [--agent claude|codex|pi|antigravity]
 lark-channel-bridge ps
 lark-channel-bridge kill <id|#>
 lark-channel-bridge --help
@@ -124,6 +126,7 @@ lark-channel-bridge --help
 lark-channel-bridge profile create claude --agent claude
 lark-channel-bridge profile create codex --agent codex
 lark-channel-bridge profile create pi --agent pi
+lark-channel-bridge profile create antigravity --agent antigravity
 lark-channel-bridge profile list
 lark-channel-bridge profile use <name>
 lark-channel-bridge profile remove <name>
@@ -213,11 +216,11 @@ This is a profile-field snippet. Do not replace the whole `config.json` with it;
 
 Mode mapping:
 
-| Bridge access | Claude permission mode | Codex mode | Pi |
-|---|---|---|---|
-| `full` | `bypassPermissions` | `danger-full-access` | default tools (`read`, `bash`, `edit`, `write`) |
-| `workspace` | `acceptEdits` | `workspace-write` | default tools (`read`, `bash`, `edit`, `write`) |
-| `read-only` | `plan` | `read-only` | `--tools read,grep,find,ls` |
+| Bridge access | Claude permission mode | Codex mode | Pi | Antigravity (`agy`) |
+|---|---|---|---|---|
+| `full` | `bypassPermissions` | `danger-full-access` | default tools (`read`, `bash`, `edit`, `write`) | `--dangerously-skip-permissions` |
+| `workspace` | `acceptEdits` | `workspace-write` | default tools (`read`, `bash`, `edit`, `write`) | `--mode accept-edits` |
+| `read-only` | `plan` | `read-only` | `--tools read,grep,find,ls` | `--mode plan` |
 
 Pi has no sandbox flag of its own, so the bridge enforces `read-only` by narrowing Pi's tool allowlist to read-only inspection tools.
 
@@ -241,6 +244,10 @@ A `pi` profile stores the resolved `pi` binary and, optionally, which Pi config 
 - `approveProject: false` passes `--no-approve`, so trust-gated project-local config and resources are ignored (default: trusted, like the other adapters).
 
 The model picker offers only `跟随默认` for Pi: Pi resolves `--model` against its own provider catalog, so the bridge leaves the choice to Pi's config.
+
+### Antigravity profile settings
+
+An `antigravity` profile stores the resolved `agy` binary path (overrideable via `LARK_CHANNEL_ANTIGRAVITY_BIN`) and inherits `~/.gemini/antigravity-cli` by default so your existing Antigravity login and settings are reused. You can optionally set `antigravity.settingsPath` to pass `--settings <path>` per run.
 
 The legacy `sandbox` field is still readable for old configs. After the bridge saves the profile, it migrates that setting to canonical `permissions`.
 

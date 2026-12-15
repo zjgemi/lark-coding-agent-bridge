@@ -51,9 +51,20 @@ const CODEX_MODELS: ModelOption[] = [
  */
 const PI_MODELS: ModelOption[] = [{ value: DEFAULT_MODEL, label: '跟随默认（不指定）' }];
 
+/** Antigravity CLI (`agy`) models. Forwarded to `agy --model`. */
+const ANTIGRAVITY_MODELS: ModelOption[] = [
+  { value: DEFAULT_MODEL, label: '跟随默认（不指定）' },
+  { value: 'gemini-4-hydrogen-high', label: 'Gemini 4 Hydrogen (High)' },
+  { value: 'gemini-4-hydrogen-xhigh', label: 'Gemini 4 Hydrogen (XHigh)' },
+  { value: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen (Medium)' },
+  { value: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen (Low)' },
+];
+
 /** The model picker options for a profile's agent kind. */
 export function supportedModels(agentKind: AgentKind): ModelOption[] {
   switch (agentKind) {
+    case 'antigravity':
+      return ANTIGRAVITY_MODELS;
     case 'codex':
       return CODEX_MODELS;
     case 'pi':

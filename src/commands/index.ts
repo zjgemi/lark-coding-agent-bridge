@@ -35,13 +35,14 @@ import {
   getRunIdleTimeoutMs,
   getShowToolCalls,
 } from '../config/schema';
-import type {
-  LarkCliIdentityPreset,
-  ProfileAccess,
-  ProfileConfig,
-  ProfileMode,
+import {
+  AGENT_DISPLAY_NAMES,
+  effectiveLarkCliIdentity,
+  type LarkCliIdentityPreset,
+  type ProfileAccess,
+  type ProfileConfig,
+  type ProfileMode,
 } from '../config/profile-schema';
-import { effectiveLarkCliIdentity } from '../config/profile-schema';
 import { resolveAppPaths } from '../config/app-paths';
 import { accessToClaudePermissionMode } from '../config/permissions';
 import {
@@ -557,7 +558,7 @@ async function handleResume(args: string, ctx: CommandContext): Promise<void> {
     return;
   }
 
-  // Thread-based agents (codex, pi) resume by an opaque id kept on the session
+  // Thread-based agents (codex, pi, antigravity) resume by an opaque id kept on the session
   // catalog instead of Claude Code's session store.
   if (ctx.controls.profileConfig.agentKind !== 'claude') {
     const agentKind = ctx.controls.profileConfig.agentKind;
@@ -587,7 +588,10 @@ async function handleResume(args: string, ctx: CommandContext): Promise<void> {
     }
     if (entry?.threadId && identity) {
       const nonce = issueResumeCandidate(identity, { threadId: entry.threadId });
-      const label = agentKind === 'codex' ? 'Codex thread' : 'Pi 会话';
+      const label =
+        agentKind === 'codex'
+          ? 'Codex thread'
+          : `${AGENT_DISPLAY_NAMES[agentKind]} 会话`;
       await reply(
         ctx,
         `当前 ${label} 可恢复。\n使用 \`/resume use ${nonce}\` 恢复（10 分钟内有效）。`,
@@ -662,7 +666,9 @@ async function applyResume(sessionId: string, ctx: CommandContext): Promise<void
 
   if (ctx.controls.profileConfig.agentKind !== 'claude') {
     const label =
-      ctx.controls.profileConfig.agentKind === 'codex' ? 'Codex thread' : 'Pi 会话';
+      ctx.controls.profileConfig.agentKind === 'codex'
+        ? 'Codex thread'
+        : `${AGENT_DISPLAY_NAMES[ctx.controls.profileConfig.agentKind]} 会话`;
     await reply(ctx, `当前上下文没有可恢复的 ${label}，请先在当前工作区完成一次运行。`);
     return;
   }
@@ -787,6 +793,11 @@ function runtimeAccessStatus(
         label: 'access',
         value: `${profileConfig.permissions.defaultAccess}/${profileConfig.permissions.maxAccess}`,
       };
+    case 'antigravity':
+      return {
+        label: 'access',
+        value: `${profileConfig.permissions.defaultAccess}/${profileConfig.permissions.maxAccess}`,
+      };
     case 'codex':
       return {
         label: 'sandbox',
@@ -831,7 +842,7 @@ async function handleStatus(_args: string, ctx: CommandContext): Promise<void> {
   const cwd = effectiveWorkspaceCwd(ctx);
   const sess = ctx.sessions.getRaw(ctx.scope);
   const isCodex = ctx.controls.profileConfig.agentKind === 'codex';
-  // Agents that resume by catalog id (codex, pi) report the stored thread id
+  // Agents that resume by catalog id (codex, pi, antigravity) report the stored thread id
   // instead of a Claude Code session id.
   const usesCatalog = ctx.controls.profileConfig.agentKind !== 'claude';
   const catalogEntry =

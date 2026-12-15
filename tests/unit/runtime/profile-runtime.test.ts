@@ -93,6 +93,40 @@ describe('profile runtime resolver', () => {
     await expect(readFile(markerFile, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('infers the agent kind from a new profile named after a supported agent', async () => {
+    const root = await tmpRoot();
+    const configFile = join(root, 'config.json');
+    await writeFile(configFile, `${JSON.stringify({
+      schemaVersion: 2,
+      activeProfile: 'claude',
+      profiles: { claude: createDefaultProfileConfig({ agentKind: 'claude', accounts: { app } }) },
+    }, null, 2)}\n`, { mode: 0o600 });
+    const agy = await writeVersionExecutable(root, 'agy', '1.5.30');
+    const oldAgy = process.env.LARK_CHANNEL_ANTIGRAVITY_BIN;
+    process.env.LARK_CHANNEL_ANTIGRAVITY_BIN = agy;
+    try {
+      const runtime = await resolveProfileRuntime({
+        config: configFile,
+        profile: 'antigravity',
+        allowBootstrap: true,
+        appId: 'cli_agy',
+        appSecret: 'manual-secret',
+        tenant: 'feishu',
+      } as Parameters<typeof resolveProfileRuntime>[0] & {
+        appId: string;
+        appSecret: string;
+        tenant: 'feishu';
+      });
+
+      expect(runtime.profile).toBe('antigravity');
+      expect(runtime.profileConfig.agentKind).toBe('antigravity');
+      expect(runtime.profileConfig.antigravity?.binaryPath).toBe(agy);
+    } finally {
+      if (oldAgy === undefined) delete process.env.LARK_CHANNEL_ANTIGRAVITY_BIN;
+      else process.env.LARK_CHANNEL_ANTIGRAVITY_BIN = oldAgy;
+    }
+  });
+
   it('bootstraps first-run profile from existing app credentials without QR registration', async () => {
     const root = await tmpRoot();
     const workspace = join(root, 'workspace');

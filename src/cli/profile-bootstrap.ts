@@ -15,6 +15,7 @@ export interface BootstrapProfileInput {
   defaultWorkspace?: string;
   codexBinaryPath?: string;
   piBinaryPath?: string;
+  antigravityBinaryPath?: string;
   profileDir?: string;
 }
 
@@ -32,6 +33,10 @@ export async function createBootstrapProfileConfig(
       : undefined;
   const pi =
     input.agentKind === 'pi' ? await createBootstrapPiConfig(input.piBinaryPath) : undefined;
+  const antigravity =
+    input.agentKind === 'antigravity'
+      ? await createBootstrapAntigravityConfig(input.antigravityBinaryPath)
+      : undefined;
   const profile = createDefaultProfileConfig({
     agentKind: input.agentKind,
     accounts: input.accounts,
@@ -39,6 +44,7 @@ export async function createBootstrapProfileConfig(
     secrets: input.secrets,
     ...(codex ? { codex } : {}),
     ...(pi ? { pi } : {}),
+    ...(antigravity ? { antigravity } : {}),
   });
   if (workspace) {
     profile.workspaces = {
@@ -73,12 +79,17 @@ export async function createBootstrapPiConfig(binaryPath: string | undefined) {
   return { binaryPath: await resolveBootstrapBinary('pi', 'Pi', command) };
 }
 
+export async function createBootstrapAntigravityConfig(binaryPath: string | undefined) {
+  const command = binaryPath ?? process.env.LARK_CHANNEL_ANTIGRAVITY_BIN ?? 'agy';
+  return { binaryPath: await resolveBootstrapBinary('antigravity', 'Antigravity', command) };
+}
+
 /**
  * Resolve the agent binary for a freshly bootstrapped profile, raising a
  * preflight diagnostic (rather than a bare ENOENT) when it can't be found.
  */
 async function resolveBootstrapBinary(
-  agentId: 'codex' | 'pi',
+  agentId: 'codex' | 'pi' | 'antigravity',
   agentName: string,
   command: string,
 ): Promise<string> {

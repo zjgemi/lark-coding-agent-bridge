@@ -227,9 +227,38 @@ describe('agent-aware run-flow resume', () => {
       accessMode: 'full',
     });
   });
+
+  it('records and resumes an Antigravity conversation from the catalog as threadId', async () => {
+    const h = await createHarness('antigravity');
+    const probe = await start(h);
+    expect(probe.ok).toBe(true);
+    if (!probe.ok) throw new Error('expected probe run');
+    await collect(probe.execution.subscribe());
+
+    recordRunSessionEvent({
+      scopeId: 'chat-1',
+      sessions: h.sessions,
+      sessionCatalog: h.catalog,
+      capability: capabilityForProfile(h.profileConfig),
+      policy: probe.policy,
+      event: { type: 'system', threadId: 'agy-conv-1' },
+    });
+
+    const resumed = await start(h);
+
+    expect(resumed.ok).toBe(true);
+    if (!resumed.ok) throw new Error('expected resumed run');
+    expect(resumed.resumeFrom).toBe('agy-conv-1');
+    expect(h.agent.runOptions[1]).toMatchObject({
+      sessionId: undefined,
+      threadId: 'agy-conv-1',
+      accessMode: 'full',
+    });
+    expect(h.sessions.getRaw('chat-1')).toBeUndefined();
+  });
 });
 
-async function createHarness(agentKind: 'claude' | 'codex' | 'pi'): Promise<{
+async function createHarness(agentKind: 'claude' | 'codex' | 'pi' | 'antigravity'): Promise<{
   tmp: TmpProfile;
   agent: FakeAgentAdapter;
   executor: RunExecutor;
@@ -255,6 +284,7 @@ async function createHarness(agentKind: 'claude' | 'codex' | 'pi'): Promise<{
     },
     ...(agentKind === 'codex' ? { codex: { binaryPath: '/usr/local/bin/codex' } } : {}),
     ...(agentKind === 'pi' ? { pi: { binaryPath: '/usr/local/bin/pi' } } : {}),
+    ...(agentKind === 'antigravity' ? { antigravity: { binaryPath: '/usr/local/bin/agy' } } : {}),
   });
   const workspaces = new WorkspaceStore(join(tmp.profile, 'workspaces.json'));
   workspaces.setCwd('chat-1', tmp.workspace);

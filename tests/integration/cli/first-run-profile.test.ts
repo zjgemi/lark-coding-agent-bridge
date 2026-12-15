@@ -135,9 +135,13 @@ describe('first-run profile bootstrap', () => {
     const oldPath = process.env.PATH;
     const oldClaude = process.env.LARK_CHANNEL_CLAUDE_BIN;
     const oldCodex = process.env.LARK_CHANNEL_CODEX_BIN;
+    const oldPi = process.env.LARK_CHANNEL_PI_BIN;
+    const oldAgy = process.env.LARK_CHANNEL_ANTIGRAVITY_BIN;
     process.env.PATH = root;
     process.env.LARK_CHANNEL_CLAUDE_BIN = 'missing-claude';
     process.env.LARK_CHANNEL_CODEX_BIN = process.platform === 'win32' ? codex : 'codex';
+    process.env.LARK_CHANNEL_PI_BIN = 'missing-pi';
+    process.env.LARK_CHANNEL_ANTIGRAVITY_BIN = 'missing-agy';
     try {
       await expect(detectInstalledAgents()).resolves.toEqual([
         { kind: 'codex', binaryPath: codex },
@@ -153,6 +157,16 @@ describe('first-run profile bootstrap', () => {
         delete process.env.LARK_CHANNEL_CODEX_BIN;
       } else {
         process.env.LARK_CHANNEL_CODEX_BIN = oldCodex;
+      }
+      if (oldPi === undefined) {
+        delete process.env.LARK_CHANNEL_PI_BIN;
+      } else {
+        process.env.LARK_CHANNEL_PI_BIN = oldPi;
+      }
+      if (oldAgy === undefined) {
+        delete process.env.LARK_CHANNEL_ANTIGRAVITY_BIN;
+      } else {
+        process.env.LARK_CHANNEL_ANTIGRAVITY_BIN = oldAgy;
       }
     }
   });
@@ -192,11 +206,13 @@ describe('first-run profile bootstrap', () => {
       claude: process.env.LARK_CHANNEL_CLAUDE_BIN,
       codex: process.env.LARK_CHANNEL_CODEX_BIN,
       pi: process.env.LARK_CHANNEL_PI_BIN,
+      antigravity: process.env.LARK_CHANNEL_ANTIGRAVITY_BIN,
     };
     process.env.PATH = root;
     process.env.LARK_CHANNEL_CLAUDE_BIN = 'missing-claude';
     process.env.LARK_CHANNEL_CODEX_BIN = 'missing-codex';
     process.env.LARK_CHANNEL_PI_BIN = process.platform === 'win32' ? pi : 'pi';
+    process.env.LARK_CHANNEL_ANTIGRAVITY_BIN = 'missing-agy';
     try {
       await expect(detectInstalledAgents()).resolves.toEqual([{ kind: 'pi', binaryPath: pi }]);
     } finally {
@@ -207,7 +223,72 @@ describe('first-run profile bootstrap', () => {
             ? 'LARK_CHANNEL_CLAUDE_BIN'
             : key === 'codex'
               ? 'LARK_CHANNEL_CODEX_BIN'
-              : 'LARK_CHANNEL_PI_BIN';
+              : key === 'pi'
+                ? 'LARK_CHANNEL_PI_BIN'
+                : 'LARK_CHANNEL_ANTIGRAVITY_BIN';
+        if (value === undefined) delete process.env[envKey];
+        else process.env[envKey] = value;
+      }
+    }
+  });
+
+  it('bootstraps an Antigravity profile by resolving the agy binary', async () => {
+    const root = await makeRoot();
+    const agy = await writeVersionExecutable(root, 'agy', '1.5.30');
+    const oldAgy = process.env.LARK_CHANNEL_ANTIGRAVITY_BIN;
+    process.env.LARK_CHANNEL_ANTIGRAVITY_BIN = process.platform === 'win32' ? agy : 'agy';
+    const oldPath = process.env.PATH;
+    process.env.PATH = root;
+    try {
+      const profile = await createBootstrapProfileConfig({
+        agentKind: 'antigravity',
+        accounts: { app: { id: 'cli_agy', secret: '${APP_SECRET}', tenant: 'feishu' } },
+      });
+
+      expect(profile.agentKind).toBe('antigravity');
+      expect(profile.antigravity?.binaryPath).toBe(agy);
+      expect(profile.codex).toBeUndefined();
+      expect(profile.pi).toBeUndefined();
+    } finally {
+      process.env.PATH = oldPath;
+      if (oldAgy === undefined) {
+        delete process.env.LARK_CHANNEL_ANTIGRAVITY_BIN;
+      } else {
+        process.env.LARK_CHANNEL_ANTIGRAVITY_BIN = oldAgy;
+      }
+    }
+  });
+
+  it('detects an installed agy binary alongside the other agents', async () => {
+    const root = await makeRoot();
+    const agy = await writeVersionExecutable(root, 'agy', '1.5.30');
+    const oldPath = process.env.PATH;
+    const olds = {
+      claude: process.env.LARK_CHANNEL_CLAUDE_BIN,
+      codex: process.env.LARK_CHANNEL_CODEX_BIN,
+      pi: process.env.LARK_CHANNEL_PI_BIN,
+      antigravity: process.env.LARK_CHANNEL_ANTIGRAVITY_BIN,
+    };
+    process.env.PATH = root;
+    process.env.LARK_CHANNEL_CLAUDE_BIN = 'missing-claude';
+    process.env.LARK_CHANNEL_CODEX_BIN = 'missing-codex';
+    process.env.LARK_CHANNEL_PI_BIN = 'missing-pi';
+    process.env.LARK_CHANNEL_ANTIGRAVITY_BIN = process.platform === 'win32' ? agy : 'agy';
+    try {
+      await expect(detectInstalledAgents()).resolves.toEqual([
+        { kind: 'antigravity', binaryPath: agy },
+      ]);
+    } finally {
+      process.env.PATH = oldPath;
+      for (const [key, value] of Object.entries(olds)) {
+        const envKey =
+          key === 'claude'
+            ? 'LARK_CHANNEL_CLAUDE_BIN'
+            : key === 'codex'
+              ? 'LARK_CHANNEL_CODEX_BIN'
+              : key === 'pi'
+                ? 'LARK_CHANNEL_PI_BIN'
+                : 'LARK_CHANNEL_ANTIGRAVITY_BIN';
         if (value === undefined) delete process.env[envKey];
         else process.env[envKey] = value;
       }
