@@ -30,7 +30,9 @@ import {
 } from '../config/profile-store';
 import {
   AGENT_DISPLAY_NAMES,
+  AGENT_KINDS,
   createDefaultProfileConfig,
+  isAgentKind,
   type AgentKind,
   type CreateDefaultProfileConfigInput,
   type ProfileConfig,
@@ -94,6 +96,13 @@ export function createRuntimeProfileConfig(
     ...(input.agentKind === 'pi'
       ? { pi: input.pi ?? { binaryPath: process.env.LARK_CHANNEL_PI_BIN ?? 'pi' } }
       : {}),
+    ...(input.agentKind === 'antigravity'
+      ? {
+          antigravity: input.antigravity ?? {
+            binaryPath: process.env.LARK_CHANNEL_ANTIGRAVITY_BIN ?? 'agy',
+          },
+        }
+      : {}),
   });
 }
 
@@ -112,7 +121,9 @@ export async function resolveProfileRuntime(
   if (!profile && opts.allowBootstrap) {
     const detected = await detectInstalledAgents();
     if (detected.length === 0) {
-      throw new Error('no supported local agent found; install claude, codex or pi first');
+      throw new Error(
+        `no supported local agent found; install ${AGENT_KINDS.join(', ')} first`,
+      );
     }
     if (detected.length > 1) {
       const selected = await selectDetectedAgent(detected, opts.selectAgent);
@@ -208,7 +219,7 @@ export async function resolveProfileRuntime(
   if (!opts.allowBootstrap) {
     throw new Error('config not initialized');
   }
-  const bootstrapAgent = resolveBootstrapAgent(requestedAgent, profile) ?? 'claude';
+  const bootstrapAgent = resolveNewProfileAgent(requestedAgent, profile);
   const workspace = opts.workspace;
   const fresh = await resolveBootstrapAppConfig(opts);
   const encrypted = await encryptedConfigForProfile(fresh, appPaths);
@@ -237,7 +248,7 @@ async function bootstrapProfileIntoExistingRoot(args: {
   configPath: string;
 }): Promise<ProfileRuntime> {
   const { rootConfig, profile, requestedAgent, opts, appPaths, configPath } = args;
-  const bootstrapAgent = resolveBootstrapAgent(requestedAgent, profile) ?? 'claude';
+  const bootstrapAgent = resolveNewProfileAgent(requestedAgent, profile);
   const workspace = opts.workspace;
   const fresh = await resolveBootstrapAppConfig(opts);
   const encrypted = await encryptedConfigForProfile(fresh, appPaths);
@@ -393,6 +404,18 @@ async function resolveConvertedLegacyDefaultWorkspace(
   if (legacyDefault) return legacyDefault;
   await mkdir(appPaths.defaultWorkspaceDir, { recursive: true, mode: 0o700 });
   return realpath(appPaths.defaultWorkspaceDir);
+}
+
+/**
+ * Agent kind for a brand-new profile: an explicit `--agent` wins, otherwise a
+ * profile named after a supported agent (e.g. `antigravity`) gets that agent,
+ * and anything else defaults to Claude.
+ */
+function resolveNewProfileAgent(
+  requestedAgent: AgentKind | undefined,
+  profile: string | undefined,
+): AgentKind {
+  return requestedAgent ?? (isAgentKind(profile) ? profile : 'claude');
 }
 
 function resolveBootstrapAgent(
@@ -570,9 +593,10 @@ export async function materializeEnvSecretForService(
 function formatAmbiguousAgentSelectionError(
   detected: Array<{ kind: AgentKind; binaryPath: string }>,
 ): string {
+  const choices = detected.map((agent) => agent.kind).join('|');
   const lines = detected.map((agent) => `  - ${agent.kind}: ${agent.binaryPath}`);
   return [
-    '检测到多个本地 agent，请使用 --agent <claude|codex> 指定要初始化哪一个。',
+    `检测到多个本地 agent，请使用 --agent <${choices}> 指定要初始化哪一个。`,
     '已检测到：',
     ...lines,
   ].join('\n');

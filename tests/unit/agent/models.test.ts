@@ -59,3 +59,19 @@ describe('Pi model catalog', () => {
     expect(modelLabel('pi', undefined)).toContain('跟随默认');
   });
 });
+
+describe('Antigravity model catalog', () => {
+  it('leads with the default sentinel and includes Antigravity models', () => {
+    const models = supportedModels('antigravity');
+    expect(models[0]?.value).toBe(DEFAULT_MODEL);
+    expect(models.map((m) => m.value)).toContain('gemini-4-hydrogen-high');
+  });
+
+  it('resolves Antigravity models and coerces cross-agent leftovers', () => {
+    expect(resolveModelArg('antigravity', undefined)).toBeUndefined();
+    expect(resolveModelArg('antigravity', 'gemini-4-hydrogen-high')).toBe('gemini-4-hydrogen-high');
+    expect(resolveModelArg('antigravity', 'claude-opus-4-8')).toBeUndefined();
+    expect(normalizeModelSelection('antigravity', 'gpt-5-codex')).toBe(DEFAULT_MODEL);
+    expect(modelLabel('antigravity', 'gemini-4-hydrogen-high')).toBe('Gemini 4 Hydrogen (High)');
+  });
+});

@@ -96,6 +96,17 @@ describe('profile schema', () => {
     ).toThrow(/codex/i);
   });
 
+  it('rejects an antigravity profile without a string binaryPath', () => {
+    expect(() =>
+      normalizeProfileConfig({
+        schemaVersion: 2,
+        agentKind: 'antigravity',
+        accounts: { app },
+        antigravity: { binaryPath: 123 },
+      }),
+    ).toThrow(/antigravity\.binaryPath/);
+  });
+
   it('rejects sandbox defaults that exceed max capability as a permission error', () => {
     expect(() =>
       normalizeProfileConfig({
@@ -624,6 +635,51 @@ describe('profile schema — Pi', () => {
   it('rejects unknown agent kinds with the full list', () => {
     expect(() =>
       normalizeProfileConfig({ ...piProfile, schemaVersion: 2, agentKind: 'gemini' }),
-    ).toThrow(/agentKind must be claude, codex or pi/);
+    ).toThrow(/agentKind must be claude, codex, pi or antigravity/);
+  });
+});
+
+describe('profile schema — Antigravity', () => {
+  const antigravityProfile = {
+    agentKind: 'antigravity' as const,
+    accounts: { app },
+    antigravity: { binaryPath: '/usr/local/bin/agy' },
+  };
+
+  it('creates an Antigravity profile with binaryPath and full default permissions', () => {
+    const cfg = createDefaultProfileConfig(antigravityProfile);
+
+    expect(cfg.agentKind).toBe('antigravity');
+    expect(cfg.antigravity).toEqual({
+      binaryPath: '/usr/local/bin/agy',
+    });
+    expect(cfg.codex).toBeUndefined();
+    expect(cfg.pi).toBeUndefined();
+    expect(cfg.permissions).toMatchObject({ defaultAccess: 'full', maxAccess: 'full' });
+  });
+
+  it('requires the antigravity config block for an antigravity profile', () => {
+    expect(() =>
+      normalizeProfileConfig({
+        ...antigravityProfile,
+        schemaVersion: 2,
+        antigravity: undefined,
+      }),
+    ).toThrow(/antigravity profile requires antigravity configuration/);
+  });
+
+  it('preserves optional settingsPath on antigravity config', () => {
+    const cfg = createDefaultProfileConfig({
+      ...antigravityProfile,
+      antigravity: {
+        binaryPath: '/usr/local/bin/agy',
+        settingsPath: '  /tmp/agy-settings.json  ',
+      },
+    });
+
+    expect(cfg.antigravity).toEqual({
+      binaryPath: '/usr/local/bin/agy',
+      settingsPath: '/tmp/agy-settings.json',
+    });
   });
 });

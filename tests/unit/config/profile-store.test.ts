@@ -307,9 +307,45 @@ describe('profile store — Pi profiles', () => {
     expect(loaded?.profiles.pi?.codex).toBeUndefined();
   });
 
-  it('accepts pi as an --agent kind string', () => {
+  it('accepts pi and antigravity as --agent kind strings', () => {
     expect(agentKindFromString('pi')).toBe('pi');
+    expect(agentKindFromString('antigravity')).toBe('antigravity');
     expect(agentKindFromString(undefined)).toBeUndefined();
     expect(() => agentKindFromString('gemini')).toThrow(/unsupported agent/);
+  });
+
+  it('persists the antigravity config block across save→load round-trip', async () => {
+    const root = await tmpRoot();
+    const configPath = join(root, 'config.json');
+    const profile = createDefaultProfileConfig({
+      agentKind: 'antigravity',
+      accounts: { app },
+      antigravity: {
+        binaryPath: '/usr/local/bin/agy',
+        settingsPath: '/tmp/agy-settings.json',
+      },
+    });
+
+    await saveRootConfig(
+      {
+        schemaVersion: 2,
+        activeProfile: 'antigravity',
+        preferences: {},
+        profiles: { antigravity: profile },
+      },
+      configPath,
+    );
+
+    const saved = JSON.parse(await readFile(configPath, 'utf8')) as {
+      profiles: { antigravity: { agentKind: string; antigravity?: Record<string, unknown> } };
+    };
+    expect(saved.profiles.antigravity.agentKind).toBe('antigravity');
+    expect(saved.profiles.antigravity.antigravity).toEqual({
+      binaryPath: '/usr/local/bin/agy',
+      settingsPath: '/tmp/agy-settings.json',
+    });
+
+    const loaded = await loadRootConfig(configPath);
+    expect(loaded?.profiles.antigravity?.antigravity).toEqual(saved.profiles.antigravity.antigravity);
   });
 });

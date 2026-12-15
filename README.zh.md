@@ -1,6 +1,6 @@
 # lark-channel-bridge
 
-把飞书 / Lark 消息和本地 Claude Code、Codex CLI 或 Pi 打通的轻量 bot。用一条命令启动，扫码绑定 PersonalAgent 应用，然后在飞书里和本机编程助手对话，让它读图、处理文件、改代码。
+把飞书 / Lark 消息和本地 Claude Code、Codex CLI、Pi 或 Antigravity 打通的轻量 bot。用一条命令启动，扫码绑定 PersonalAgent 应用，然后在飞书里和本机编程助手对话，让它读图、处理文件、改代码。
 
 [English README](./README.md)
 
@@ -8,7 +8,7 @@
 
 ## 主要功能
 
-- 在飞书私聊直接发消息，或在群里 `@bot`，把任务转给本机 Claude Code / Codex CLI / Pi。
+- 在飞书私聊直接发消息，或在群里 `@bot`，把任务转给本机 Claude Code / Codex CLI / Pi / Antigravity。
 - **流式卡片**：文本回复和工具调用实时更新在同一张卡片上。
 - **COT 过程消息**：可选先发一条过程消息展示 agent 的阶段性文本和工具调用，再单独发送最终答案。
 - **会话延续**：每个聊天、话题或文档评论有自己的会话，不会互相串。
@@ -24,6 +24,7 @@
   - Claude Code：`claude`，安装说明：https://docs.anthropic.com/en/docs/claude-code/quickstart
   - Codex CLI：`codex`，安装说明：https://developers.openai.com/codex/cli
   - Pi：`pi`，安装说明：https://pi.dev
+  - Antigravity：`agy`，安装说明：https://antigravity.google/docs/getting-started
 - 一个飞书 / Lark PersonalAgent 应用。首次启动的扫码向导可以帮你创建并绑定。
 
 ## 安装
@@ -89,14 +90,15 @@ lark-channel-bridge unregister [--profile <name>]
 
 daemon 日志在 `~/.lark-channel/profiles/<profile>/logs/daemon/`。
 
-### 多 profile：分别运行 Claude、Codex 和 Pi
+### 多 profile：分别运行 Claude、Codex、Pi 和 Antigravity
 
-默认情况下，bridge 使用当前激活的 profile；可以通过 `profile use <name>` 切换。每个 profile 会维护独立的应用凭据、会话、工作目录和日志。只有在需要同时连接多个 PersonalAgent 应用，或分别运行 Claude / Codex / Pi 时，才需要创建多个 profile：
+默认情况下，bridge 使用当前激活的 profile；可以通过 `profile use <name>` 切换。每个 profile 会维护独立的应用凭据、会话、工作目录和日志。只有在需要同时连接多个 PersonalAgent 应用，或分别运行 Claude / Codex / Pi / Antigravity 时，才需要创建多个 profile：
 
 ```bash
 lark-channel-bridge start --profile claude --agent claude
 lark-channel-bridge start --profile codex --agent codex
 lark-channel-bridge start --profile pi --agent pi
+lark-channel-bridge start --profile antigravity --agent antigravity
 ```
 
 例如只重启 Codex bot：
@@ -111,8 +113,8 @@ lark-channel-bridge status --profile codex
 ### 宿主 CLI
 
 ```text
-lark-channel-bridge run [--profile <name>] [--agent claude|codex|pi] [--workspace <path>] [-c <config>]
-lark-channel-bridge migrate [--profile <name>] [--agent claude|codex|pi]
+lark-channel-bridge run [--profile <name>] [--agent claude|codex|pi|antigravity] [--workspace <path>] [-c <config>]
+lark-channel-bridge migrate [--profile <name>] [--agent claude|codex|pi|antigravity]
 lark-channel-bridge ps
 lark-channel-bridge kill <id|#>
 lark-channel-bridge --help
@@ -124,6 +126,7 @@ lark-channel-bridge --help
 lark-channel-bridge profile create claude --agent claude
 lark-channel-bridge profile create codex --agent codex
 lark-channel-bridge profile create pi --agent pi
+lark-channel-bridge profile create antigravity --agent antigravity
 lark-channel-bridge profile list
 lark-channel-bridge profile use <name>
 lark-channel-bridge profile remove <name>
@@ -213,11 +216,11 @@ bridge 会检查所选目录存在、是目录，并且不是 `/`、Home 根、�
 
 模式映射：
 
-| Bridge access | Claude permission mode | Codex mode | Pi |
-|---|---|---|---|
-| `full` | `bypassPermissions` | `danger-full-access` | 默认工具（`read`、`bash`、`edit`、`write`） |
-| `workspace` | `acceptEdits` | `workspace-write` | 默认工具（`read`、`bash`、`edit`、`write`） |
-| `read-only` | `plan` | `read-only` | `--tools read,grep,find,ls` |
+| Bridge access | Claude permission mode | Codex mode | Pi | Antigravity (`agy`) |
+|---|---|---|---|---|
+| `full` | `bypassPermissions` | `danger-full-access` | 默认工具（`read`、`bash`、`edit`、`write`） | `--dangerously-skip-permissions` |
+| `workspace` | `acceptEdits` | `workspace-write` | 默认工具（`read`、`bash`、`edit`、`write`） | `--mode accept-edits` |
+| `read-only` | `plan` | `read-only` | `--tools read,grep,find,ls` | `--mode plan` |
 
 Pi 自身没有 sandbox 开关，所以 bridge 用收窄工具白名单的方式落实 `read-only`。
 
@@ -241,6 +244,10 @@ Pi 自身没有 sandbox 开关，所以 bridge 用收窄工具白名单的方式
 - `approveProject: false`：传 `--no-approve`，忽略受信任门控的项目内配置与资源（默认信任，与其它 adapter 一致）。
 
 Pi 的模型下拉只有「跟随默认」：`--model` 由 Pi 按自己的 provider 目录解析，bridge 不写死模型 id。
+
+### Antigravity profile 配置
+
+`antigravity` profile 保存解析后的 `agy` 可执行文件路径（可通过环境变量 `LARK_CHANNEL_ANTIGRAVITY_BIN` 覆盖），默认沿用本机 `~/.gemini/antigravity-cli` 以复用已有账号登录与设置。也可以在配置中可选指定 `antigravity.settingsPath`，每次运行通过 `--settings <path>` 传入。
 
 旧版 `sandbox` 字段仍可读取。bridge 保存 profile 后，会把该设置迁移为 canonical `permissions`。
 

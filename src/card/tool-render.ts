@@ -53,27 +53,55 @@ function summarizeInput(name: string, input: unknown): string {
   switch (name) {
     case 'Bash':
       return pick('command');
+    case 'run_command':
+      return pick('CommandLine') || pick('command');
     case 'Read':
     case 'Edit':
     case 'Write':
     case 'NotebookEdit':
       return shortenPath(pick('file_path'));
+    case 'view_file':
+    case 'write_to_file':
+    case 'replace_file_content':
+    case 'multi_replace_file_content':
+    case 'list_dir':
+      return shortenPath(
+        pick('Path') || pick('TargetFile') || pick('DirectoryPath') || pick('AbsolutePath') || pick('file_path') || pick('path'),
+      );
     case 'Grep': {
       const pat = pick('pattern', 40);
       const path = pick('path', 30);
       return path ? `${pat} in ${shortenPath(path)}` : pat;
     }
+    case 'grep_search': {
+      const pat = pick('Query', 40) || pick('pattern', 40);
+      const path = pick('SearchPath', 30) || pick('path', 30);
+      return path ? `${pat} in ${shortenPath(path)}` : pat;
+    }
     case 'Glob':
       return pick('pattern');
+    case 'find_by_name':
+      return pick('Pattern') || pick('pattern') || shortenPath(pick('SearchDirectory'));
     case 'WebFetch':
       return pick('url');
+    case 'read_url_content':
+      return pick('Url') || pick('url');
     case 'WebSearch':
       return pick('query', 60);
     case 'Agent':
     case 'Task':
       return pick('description') || pick('subagent_type');
     default:
-      return pick('command') || pick('file_path') || pick('path') || pick('query');
+      return (
+        pick('command') ||
+        pick('CommandLine') ||
+        pick('file_path') ||
+        pick('Path') ||
+        pick('TargetFile') ||
+        pick('path') ||
+        pick('query') ||
+        pick('Query')
+      );
   }
 }
 
@@ -88,6 +116,10 @@ function renderInput(tool: ToolEntry): string {
       const cmd = str('command');
       return cmd ? `**Command**\n\`\`\`bash\n${truncate(cmd, BODY_FIELD_MAX)}\n\`\`\`` : '';
     }
+    case 'run_command': {
+      const cmd = str('CommandLine') || str('command');
+      return cmd ? `**Command**\n\`\`\`bash\n${truncate(cmd, BODY_FIELD_MAX)}\n\`\`\`` : '';
+    }
     case 'Read':
     case 'Edit':
     case 'Write':
@@ -95,14 +127,37 @@ function renderInput(tool: ToolEntry): string {
       const fp = str('file_path');
       return fp ? `**File** \`${fp}\`` : '';
     }
+    case 'view_file':
+    case 'write_to_file':
+    case 'replace_file_content':
+    case 'multi_replace_file_content': {
+      const fp = str('Path') || str('TargetFile') || str('DirectoryPath') || str('AbsolutePath') || str('file_path');
+      return fp ? `**File** \`${fp}\`` : '';
+    }
+    case 'list_dir': {
+      const dir = str('DirectoryPath') || str('Path') || str('AbsolutePath') || str('path');
+      return dir ? `**Directory** \`${dir}\`` : '';
+    }
     case 'Grep': {
       const lines: string[] = [];
       if (str('pattern')) lines.push(`**Pattern** \`${str('pattern')}\``);
       if (str('path')) lines.push(`**Path** \`${str('path')}\``);
       return lines.join('\n');
     }
+    case 'grep_search': {
+      const lines: string[] = [];
+      const pat = str('Query') || str('pattern');
+      const path = str('SearchPath') || str('path');
+      if (pat) lines.push(`**Pattern** \`${pat}\``);
+      if (path) lines.push(`**Path** \`${path}\``);
+      return lines.join('\n');
+    }
     case 'WebFetch':
       return str('url') ? `**URL** ${str('url')}` : '';
+    case 'read_url_content': {
+      const url = str('Url') || str('url');
+      return url ? `**URL** ${url}` : '';
+    }
     case 'WebSearch':
       return str('query') ? `**Query** \`${truncate(str('query'), BODY_FIELD_MAX)}\`` : '';
     default:

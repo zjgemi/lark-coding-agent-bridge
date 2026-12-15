@@ -41,6 +41,17 @@ describe('static architecture contracts', () => {
     }
   });
 
+  it('does not route production runs by importing Antigravity internals in shared bot/card code', () => {
+    const sharedFiles = [
+      ...collectTsFiles('src/bot'),
+      ...collectTsFiles('src/card'),
+      'src/commands/index.ts',
+    ];
+    for (const file of sharedFiles) {
+      expect(read(file), file).not.toMatch(/agent\/antigravity/);
+    }
+  });
+
   it('resolves every agent kind through one capability helper', () => {
     // Agent-kind branching must not be re-derived per call site; the shared
     // helper is what keeps a newly added agent kind from being forgotten.
@@ -51,7 +62,7 @@ describe('static architecture contracts', () => {
     ];
     for (const file of sharedFiles) {
       const source = read(file);
-      expect(source, file).not.toMatch(/claudeCapability\(|codexCapability\(|piCapability\(/);
+      expect(source, file).not.toMatch(/claudeCapability\(|codexCapability\(|piCapability\(|antigravityCapability\(/);
     }
   });
 

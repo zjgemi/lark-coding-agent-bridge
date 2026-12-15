@@ -91,6 +91,36 @@ describe('start runtime agent factory', () => {
     ).toThrow(/pi profile requires pi\.binaryPath/);
   });
 
+  it('creates an AntigravityAdapter carrying the profile access mode and settingsPath', () => {
+    const profile = createDefaultProfileConfig({
+      agentKind: 'antigravity',
+      accounts: appAccount(),
+      antigravity: { binaryPath: '/usr/local/bin/agy', settingsPath: '/tmp/agy-settings.json' },
+      permissions: { defaultAccess: 'workspace', maxAccess: 'workspace' },
+    });
+    const agent = createRuntimeAgent(profile, {
+      profileDir: '/tmp/lark-channel-bridge/profiles/agy-e2e',
+    });
+
+    expect(agent.id).toBe('antigravity');
+    expect(agent.displayName).toBe('Antigravity');
+    expect(agent.setBotIdentity).toBeTypeOf('function');
+  });
+
+  it('requires an Antigravity binary path for an Antigravity profile', () => {
+    const profile = createDefaultProfileConfig({
+      agentKind: 'antigravity',
+      accounts: appAccount(),
+      antigravity: { binaryPath: '/usr/local/bin/agy' },
+    });
+    expect(() =>
+      createRuntimeAgent(
+        { ...profile, antigravity: { ...profile.antigravity, binaryPath: '' } },
+        { profileDir: tmpdir() },
+      ),
+    ).toThrow(/antigravity profile requires antigravity\.binaryPath/);
+  });
+
   it('seeds a default Codex binary when bootstrapping a new Codex profile', () => {
     const profile = createRuntimeProfileConfig({
       agentKind: 'codex',
@@ -107,6 +137,15 @@ describe('start runtime agent factory', () => {
     });
 
     expect(profile.pi?.binaryPath).toBe('pi');
+  });
+
+  it('seeds a default Antigravity binary when bootstrapping a new Antigravity profile', () => {
+    const profile = createRuntimeProfileConfig({
+      agentKind: 'antigravity',
+      accounts: appAccount(),
+    });
+
+    expect(profile.antigravity?.binaryPath).toBe('agy');
   });
 
   it('updates the process registry before releasing the old app lock during reconnect', async () => {
