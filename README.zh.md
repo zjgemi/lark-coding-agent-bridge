@@ -1,6 +1,6 @@
 # lark-channel-bridge
 
-把飞书 / Lark 消息和本地 Claude Code、Codex CLI、Pi 或 Antigravity 打通的轻量 bot。用一条命令启动，扫码绑定 PersonalAgent 应用，然后在飞书里和本机编程助手对话，让它读图、处理文件、改代码。
+把飞书 / Lark 消息和本地 Claude Code、Codex CLI、Pi、Antigravity 或 DeepSeek Harness（DSH）打通的轻量 bot。用一条命令启动，扫码绑定 PersonalAgent 应用，然后在飞书里和本机编程助手对话，让它读图、处理文件、改代码。
 
 [English README](./README.md)
 
@@ -8,7 +8,7 @@
 
 ## 主要功能
 
-- 在飞书私聊直接发消息，或在群里 `@bot`，把任务转给本机 Claude Code / Codex CLI / Pi / Antigravity。
+- 在飞书私聊直接发消息，或在群里 `@bot`，把任务转给本机 Claude Code / Codex CLI / Pi / Antigravity / DSH。
 - **流式卡片**：文本回复和工具调用实时更新在同一张卡片上。
 - **COT 过程消息**：可选先发一条过程消息展示 agent 的阶段性文本和工具调用，再单独发送最终答案。
 - **会话延续**：每个聊天、话题或文档评论有自己的会话，不会互相串。
@@ -25,6 +25,7 @@
   - Codex CLI：`codex`，安装说明：https://developers.openai.com/codex/cli
   - Pi：`pi`，安装说明：https://pi.dev
   - Antigravity：`agy`，安装说明：https://antigravity.google/docs/getting-started
+  - DeepSeek Harness（DSH）：`dsh`，需包含 `dsh headless --json` 能力
 - 一个飞书 / Lark PersonalAgent 应用。首次启动的扫码向导可以帮你创建并绑定。
 
 ## 安装
@@ -90,15 +91,16 @@ lark-channel-bridge unregister [--profile <name>]
 
 daemon 日志在 `~/.lark-channel/profiles/<profile>/logs/daemon/`。
 
-### 多 profile：分别运行 Claude、Codex、Pi 和 Antigravity
+### 多 profile：分别运行 Claude、Codex、Pi、Antigravity 和 DSH
 
-默认情况下，bridge 使用当前激活的 profile；可以通过 `profile use <name>` 切换。每个 profile 会维护独立的应用凭据、会话、工作目录和日志。只有在需要同时连接多个 PersonalAgent 应用，或分别运行 Claude / Codex / Pi / Antigravity 时，才需要创建多个 profile：
+默认情况下，bridge 使用当前激活的 profile；可以通过 `profile use <name>` 切换。每个 profile 会维护独立的应用凭据、会话、工作目录和日志。只有在需要同时连接多个 PersonalAgent 应用，或分别运行 Claude / Codex / Pi / Antigravity / DSH 时，才需要创建多个 profile：
 
 ```bash
 lark-channel-bridge start --profile claude --agent claude
 lark-channel-bridge start --profile codex --agent codex
 lark-channel-bridge start --profile pi --agent pi
 lark-channel-bridge start --profile antigravity --agent antigravity
+lark-channel-bridge start --profile dsh --agent dsh
 ```
 
 例如只重启 Codex bot：
@@ -113,20 +115,21 @@ lark-channel-bridge status --profile codex
 ### 宿主 CLI
 
 ```text
-lark-channel-bridge run [--profile <name>] [--agent claude|codex|pi|antigravity] [--workspace <path>] [-c <config>]
-lark-channel-bridge migrate [--profile <name>] [--agent claude|codex|pi|antigravity]
+lark-channel-bridge run [--profile <name>] [--agent claude|codex|pi|antigravity|dsh] [--workspace <path>] [-c <config>]
+lark-channel-bridge migrate [--profile <name>] [--agent claude|codex|pi|antigravity|dsh]
 lark-channel-bridge ps
 lark-channel-bridge kill <id|#>
 lark-channel-bridge --help
 ```
 
-`profile use <name>` 会切换后续默认启动使用的 profile。需要同时跑 Claude / Codex / Pi 这几个 bot、连接多套 PersonalAgent 应用，或做脚本化部署时，再使用这些 profile 管理命令：
+`profile use <name>` 会切换后续默认启动使用的 profile。需要同时跑 Claude / Codex / Pi / DSH 这几个 bot、连接多套 PersonalAgent 应用，或做脚本化部署时，再使用这些 profile 管理命令：
 
 ```bash
 lark-channel-bridge profile create claude --agent claude
 lark-channel-bridge profile create codex --agent codex
 lark-channel-bridge profile create pi --agent pi
 lark-channel-bridge profile create antigravity --agent antigravity
+lark-channel-bridge profile create dsh --agent dsh
 lark-channel-bridge profile list
 lark-channel-bridge profile use <name>
 lark-channel-bridge profile remove <name>
@@ -216,11 +219,11 @@ bridge 会检查所选目录存在、是目录，并且不是 `/`、Home 根、�
 
 模式映射：
 
-| Bridge access | Claude permission mode | Codex mode | Pi | Antigravity (`agy`) |
-|---|---|---|---|---|
-| `full` | `bypassPermissions` | `danger-full-access` | 默认工具（`read`、`bash`、`edit`、`write`） | `--dangerously-skip-permissions` |
-| `workspace` | `acceptEdits` | `workspace-write` | 默认工具（`read`、`bash`、`edit`、`write`） | `--mode accept-edits` |
-| `read-only` | `plan` | `read-only` | `--tools read,grep,find,ls` | `--mode plan` |
+| Bridge access | Claude permission mode | Codex mode | Pi | Antigravity (`agy`) | DSH (`dsh headless`) |
+|---|---|---|---|---|---|
+| `full` | `bypassPermissions` | `danger-full-access` | 默认工具（`read`、`bash`、`edit`、`write`） | `--dangerously-skip-permissions` | `--permission-mode danger-full-access` |
+| `workspace` | `acceptEdits` | `workspace-write` | 默认工具（`read`、`bash`、`edit`、`write`） | `--mode accept-edits` | `--permission-mode workspace-write` |
+| `read-only` | `plan` | `read-only` | `--tools read,grep,find,ls` | `--mode plan` | `--permission-mode read-only` |
 
 Pi 自身没有 sandbox 开关，所以 bridge 用收窄工具白名单的方式落实 `read-only`。
 
@@ -248,6 +251,28 @@ Pi 的模型下拉只有「跟随默认」：`--model` 由 Pi 按自己的 provi
 ### Antigravity profile 配置
 
 `antigravity` profile 保存解析后的 `agy` 可执行文件路径（可通过环境变量 `LARK_CHANNEL_ANTIGRAVITY_BIN` 覆盖），默认沿用本机 `~/.gemini/antigravity-cli` 以复用已有账号登录与设置。也可以在配置中可选指定 `antigravity.settingsPath`，每次运行通过 `--settings <path>` 传入。
+
+### DSH profile 配置
+
+`dsh` profile 保存解析后的 `dsh` 可执行文件路径（可通过环境变量 `LARK_CHANNEL_DSH_BIN` 覆盖），默认沿用本机 `$DSH_HOME`（未设置时为 `~/.dsh`），复用已有 DSH 会话、设置与登录。bridge 每次运行调用一次 `dsh headless --json`，DSH 自己的会话 id 会作为 bridge 的 `threadId` 续聊。
+
+```json
+{
+  "dsh": {
+    "binaryPath": "/usr/local/bin/dsh",
+    "dshHome": "/Users/me/.dsh",
+    "inheritDshHome": true,
+    "useStoredCredentials": true
+  }
+}
+```
+
+- `dshHome`：以 `DSH_HOME` 传给子进程。
+- `inheritDshHome: false`：把该 profile 隔离到 `~/.lark-channel/profiles/<profile>/dsh-home`。
+- `useStoredCredentials`：默认 `true`，每次运行通过临时 patch 恢复 DSH 的已保存登录（`credentials`、`authorization`、`deepseek-account`），与其它 agent 复用本机登录一致。设为 `false` 时保持 DSH headless 默认语义：依次读取启动环境、工作目录 `.env` 和 `$DSH_HOME/.env` 中的 `DEEPSEEK_API_KEY`。
+- bridge 把 access 映射为 DSH 权限预设（`read-only` / `workspace-write` / `danger-full-access`），并始终传 `--approval-policy never`：headless 没有审批交互，需要审批的调用会被拒绝。
+- DSH 的模型下拉只有「跟随默认」，模型由 DSH 自己的 profile 配置（`agent-default-model`）决定。
+- 失效的 DSH 会话 id 会自动重开新会话，不会卡在恢复失败上。
 
 旧版 `sandbox` 字段仍可读取。bridge 保存 profile 后，会把该设置迁移为 canonical `permissions`。
 

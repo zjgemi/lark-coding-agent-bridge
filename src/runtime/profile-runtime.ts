@@ -103,6 +103,13 @@ export function createRuntimeProfileConfig(
           },
         }
       : {}),
+    ...(input.agentKind === 'dsh'
+      ? {
+          dsh: input.dsh ?? {
+            binaryPath: process.env.LARK_CHANNEL_DSH_BIN ?? 'dsh',
+          },
+        }
+      : {}),
   });
 }
 

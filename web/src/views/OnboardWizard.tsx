@@ -135,6 +135,7 @@ export function OnboardWizard({ onCreated }: { onCreated: (profile: string) => v
               <SelectItem value="codex">Codex</SelectItem>
               <SelectItem value="pi">Pi</SelectItem>
               <SelectItem value="antigravity">Antigravity</SelectItem>
+              <SelectItem value="dsh">DeepSeek Harness</SelectItem>
             </SelectContent>
           </Select>
         </div>

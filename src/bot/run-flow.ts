@@ -124,7 +124,7 @@ export async function startRunFlow(input: StartRunFlowInput): Promise<StartRunFl
       sessionId = catalogEntry.sessionId;
       resumeFrom = sessionId;
     } else if (catalogEntry?.threadId) {
-      // Codex threads, Pi sessions, and Antigravity conversations resume by an opaque id.
+      // Codex threads, Pi/Antigravity/DSH sessions resume by an opaque id.
       threadId = catalogEntry.threadId;
       resumeFrom = threadId;
     }

@@ -52,6 +52,7 @@ export async function detectInstalledAgents(): Promise<DetectedAgent[]> {
     { kind: 'codex', command: process.env.LARK_CHANNEL_CODEX_BIN ?? 'codex' },
     { kind: 'pi', command: process.env.LARK_CHANNEL_PI_BIN ?? 'pi' },
     { kind: 'antigravity', command: process.env.LARK_CHANNEL_ANTIGRAVITY_BIN ?? 'agy' },
+    { kind: 'dsh', command: process.env.LARK_CHANNEL_DSH_BIN ?? 'dsh' },
   ];
   const detected: DetectedAgent[] = [];
   for (const candidate of candidates) {

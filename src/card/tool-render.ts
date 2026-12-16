@@ -52,12 +52,18 @@ function summarizeInput(name: string, input: unknown): string {
   };
   switch (name) {
     case 'Bash':
+    case 'bash':
+    case 'pwsh':
       return pick('command');
     case 'run_command':
       return pick('CommandLine') || pick('command');
     case 'Read':
     case 'Edit':
     case 'Write':
+    case 'read':
+    case 'edit':
+    case 'write':
+    case 'read_image':
     case 'NotebookEdit':
       return shortenPath(pick('file_path'));
     case 'view_file':
@@ -73,13 +79,24 @@ function summarizeInput(name: string, input: unknown): string {
       const path = pick('path', 30);
       return path ? `${pat} in ${shortenPath(path)}` : pat;
     }
+    case 'grep': {
+      const pat = pick('pattern', 40);
+      const path = pick('path', 30);
+      return path ? `${pat} in ${shortenPath(path)}` : pat;
+    }
     case 'grep_search': {
       const pat = pick('Query', 40) || pick('pattern', 40);
       const path = pick('SearchPath', 30) || pick('path', 30);
       return path ? `${pat} in ${shortenPath(path)}` : pat;
     }
     case 'Glob':
+    case 'glob':
       return pick('pattern');
+    case 'apply_patch': {
+      const patch = typeof rec.input === 'string' ? rec.input : '';
+      const match = patch.match(/\*\*\* (?:Add|Update|Delete) File: (\S+)/);
+      return match ? shortenPath(match[1]!) : 'patch';
+    }
     case 'find_by_name':
       return pick('Pattern') || pick('pattern') || shortenPath(pick('SearchDirectory'));
     case 'WebFetch':
@@ -112,7 +129,9 @@ function renderInput(tool: ToolEntry): string {
   const str = (k: string): string => (typeof rec[k] === 'string' ? rec[k] as string : '');
 
   switch (tool.name) {
-    case 'Bash': {
+    case 'Bash':
+    case 'bash':
+    case 'pwsh': {
       const cmd = str('command');
       return cmd ? `**Command**\n\`\`\`bash\n${truncate(cmd, BODY_FIELD_MAX)}\n\`\`\`` : '';
     }
@@ -123,9 +142,23 @@ function renderInput(tool: ToolEntry): string {
     case 'Read':
     case 'Edit':
     case 'Write':
+    case 'read':
+    case 'edit':
+    case 'write':
+    case 'read_image':
     case 'NotebookEdit': {
       const fp = str('file_path');
       return fp ? `**File** \`${fp}\`` : '';
+    }
+    case 'str_replace_editor': {
+      const fp = str('path') || str('file_path');
+      return fp ? `**File** \`${fp}\`` : '';
+    }
+    case 'apply_patch': {
+      const patch = str('input');
+      return patch
+        ? `**Patch**\n\`\`\`diff\n${truncate(patch, BODY_FIELD_MAX)}\n\`\`\``
+        : '';
     }
     case 'view_file':
     case 'write_to_file':
@@ -139,6 +172,13 @@ function renderInput(tool: ToolEntry): string {
       return dir ? `**Directory** \`${dir}\`` : '';
     }
     case 'Grep': {
+      const lines: string[] = [];
+      if (str('pattern')) lines.push(`**Pattern** \`${str('pattern')}\``);
+      if (str('path')) lines.push(`**Path** \`${str('path')}\``);
+      return lines.join('\n');
+    }
+    case 'grep':
+    case 'glob': {
       const lines: string[] = [];
       if (str('pattern')) lines.push(`**Pattern** \`${str('pattern')}\``);
       if (str('path')) lines.push(`**Path** \`${str('path')}\``);

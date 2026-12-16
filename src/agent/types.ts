@@ -42,8 +42,9 @@ export interface AgentRunOptions {
   images?: readonly string[];
   /**
    * Policy access mode for this run. Adapters that expose a native sandbox
-   * (codex, claude) use their own fields below; adapters without one (pi) map
-   * this to their own tool/sandbox restriction.
+   * (codex, claude) use their own fields below; dsh maps it to its permission
+   * preset, and adapters without one (pi) map it to their own tool/sandbox
+   * restriction.
    */
   accessMode?: AccessMode;
   sandbox?: CodexSandboxMode;

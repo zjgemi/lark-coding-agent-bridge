@@ -139,6 +139,49 @@ describe('start runtime agent factory', () => {
     expect(profile.pi?.binaryPath).toBe('pi');
   });
 
+  it('creates a DshAdapter carrying the profile access mode and home settings', () => {
+    const profile = createDefaultProfileConfig({
+      agentKind: 'dsh',
+      accounts: appAccount(),
+      dsh: {
+        binaryPath: '/usr/local/bin/dsh',
+        dshHome: '/tmp/dsh-home',
+        inheritDshHome: false,
+        useStoredCredentials: false,
+      },
+      permissions: { defaultAccess: 'workspace', maxAccess: 'workspace' },
+    });
+    const agent = createRuntimeAgent(profile, {
+      profileDir: '/tmp/lark-channel-bridge/profiles/dsh-e2e',
+    });
+
+    expect(agent.id).toBe('dsh');
+    expect(agent.displayName).toBe('DeepSeek Harness');
+    expect(agent.setBotIdentity).toBeTypeOf('function');
+  });
+
+  it('requires a DSH binary path for a DSH profile', () => {
+    const profile = createDefaultProfileConfig({
+      agentKind: 'dsh',
+      accounts: appAccount(),
+      dsh: { binaryPath: '/usr/local/bin/dsh' },
+    });
+    expect(() =>
+      createRuntimeAgent({ ...profile, dsh: { ...profile.dsh, binaryPath: '' } }, {
+        profileDir: tmpdir(),
+      }),
+    ).toThrow(/dsh profile requires dsh\.binaryPath/);
+  });
+
+  it('seeds a default DSH binary when bootstrapping a new DSH profile', () => {
+    const profile = createRuntimeProfileConfig({
+      agentKind: 'dsh',
+      accounts: appAccount(),
+    });
+
+    expect(profile.dsh?.binaryPath).toBe('dsh');
+  });
+
   it('seeds a default Antigravity binary when bootstrapping a new Antigravity profile', () => {
     const profile = createRuntimeProfileConfig({
       agentKind: 'antigravity',
