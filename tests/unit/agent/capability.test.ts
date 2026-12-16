@@ -5,6 +5,7 @@ import {
   capabilityForProfile,
   claudeCapability,
   codexCapability,
+  dshCapability,
   piCapability,
   usesThreadSession,
 } from '../../../src/agent/capability';
@@ -105,28 +106,31 @@ describe('Pi capability', () => {
   });
 
   it('routes every agent kind through capabilityForProfile', () => {
-    for (const agentKind of ['claude', 'codex', 'pi', 'antigravity'] as const) {
+    for (const agentKind of ['claude', 'codex', 'pi', 'antigravity', 'dsh'] as const) {
       const profile = createDefaultProfileConfig({
         agentKind,
         accounts: { app: { id: 'cli_test', secret: '${APP_SECRET}', tenant: 'feishu' } },
         ...(agentKind === 'codex' ? { codex: { binaryPath: '/bin/codex' } } : {}),
         ...(agentKind === 'pi' ? { pi: { binaryPath: '/bin/pi' } } : {}),
         ...(agentKind === 'antigravity' ? { antigravity: { binaryPath: '/bin/agy' } } : {}),
+        ...(agentKind === 'dsh' ? { dsh: { binaryPath: '/bin/dsh' } } : {}),
       });
 
       expect(capabilityForProfile(profile).agentId).toBe(agentKind);
     }
   });
 
-  it('treats Antigravity, Pi and Codex as thread-based sessions but not Claude', () => {
+  it('treats Antigravity, Pi, Codex and DSH as thread-based sessions but not Claude', () => {
     const codex = codexCapability(profile('codex'));
     const pi = piCapability(profile('pi'));
     const antigravity = antigravityCapability(profile('antigravity'));
+    const dsh = dshCapability(profile('dsh'));
     const claude = claudeCapability();
 
     expect(usesThreadSession(codex)).toBe(true);
     expect(usesThreadSession(pi)).toBe(true);
     expect(usesThreadSession(antigravity)).toBe(true);
+    expect(usesThreadSession(dsh)).toBe(true);
     expect(usesThreadSession(claude)).toBe(false);
   });
 });
@@ -152,12 +156,34 @@ describe('Antigravity capability', () => {
   });
 });
 
-function profile(agentKind: 'codex' | 'pi' | 'antigravity'): ProfileConfig {
+describe('DSH capability', () => {
+  it('defines DSH as a stdin-prefixed, id-resuming agent', () => {
+    const cfg = createDefaultProfileConfig({
+      agentKind: 'dsh',
+      accounts: { app: { id: 'cli_test', secret: '${APP_SECRET}', tenant: 'feishu' } },
+      dsh: { binaryPath: '/usr/local/bin/dsh' },
+      permissions: { defaultAccess: 'workspace', maxAccess: 'workspace' },
+    });
+
+    expect(dshCapability(cfg)).toMatchObject({
+      agentId: 'dsh',
+      sessionKind: 'dsh-session',
+      promptInjection: 'stdin-prefix',
+      systemPrompt: BRIDGE_SYSTEM_PROMPT,
+      supportsNativeHistory: true,
+      callback: { marker: '__bridge_cb', legacyMarkers: [] },
+      permissions: { maxAccess: 'workspace' },
+    });
+  });
+});
+
+function profile(agentKind: 'codex' | 'pi' | 'antigravity' | 'dsh'): ProfileConfig {
   return createDefaultProfileConfig({
     agentKind,
     accounts: { app: { id: 'cli_test', secret: '${APP_SECRET}', tenant: 'feishu' } },
     ...(agentKind === 'codex' ? { codex: { binaryPath: '/bin/codex' } } : {}),
     ...(agentKind === 'pi' ? { pi: { binaryPath: '/bin/pi' } } : {}),
     ...(agentKind === 'antigravity' ? { antigravity: { binaryPath: '/bin/agy' } } : {}),
+    ...(agentKind === 'dsh' ? { dsh: { binaryPath: '/bin/dsh' } } : {}),
   });
 }

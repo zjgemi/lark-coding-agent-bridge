@@ -1,6 +1,7 @@
 import { AntigravityAdapter } from '../agent/antigravity/adapter';
 import { ClaudeAdapter } from '../agent/claude/adapter';
 import { CodexAdapter } from '../agent/codex/adapter';
+import { DshAdapter } from '../agent/dsh/adapter';
 import { PiAdapter } from '../agent/pi/adapter';
 import { AgentPreflightError, type AgentAvailability } from '../agent/preflight';
 import type { AgentAdapter } from '../agent/types';
@@ -58,6 +59,21 @@ export function createRuntimeAgent(
       ...(pi.agentDir ? { agentDir: pi.agentDir } : {}),
       inheritAgentDir: pi.inheritAgentDir !== false,
       approveProject: pi.approveProject !== false,
+      accessMode: profileConfig.permissions.defaultAccess,
+      larkChannel,
+    });
+  }
+  if (profileConfig.agentKind === 'dsh') {
+    const dsh = profileConfig.dsh;
+    if (!dsh?.binaryPath) {
+      throw new Error('dsh profile requires dsh.binaryPath');
+    }
+    return new DshAdapter({
+      binary: dsh.binaryPath,
+      profileStateDir: appPaths.profileDir,
+      ...(dsh.dshHome ? { dshHome: dsh.dshHome } : {}),
+      inheritDshHome: dsh.inheritDshHome !== false,
+      useStoredCredentials: dsh.useStoredCredentials !== false,
       accessMode: profileConfig.permissions.defaultAccess,
       larkChannel,
     });

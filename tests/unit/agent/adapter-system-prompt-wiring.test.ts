@@ -19,6 +19,7 @@ import {
 import { AntigravityAdapter } from '../../../src/agent/antigravity/adapter';
 import { ClaudeAdapter } from '../../../src/agent/claude/adapter';
 import { CodexAdapter } from '../../../src/agent/codex/adapter';
+import { DshAdapter } from '../../../src/agent/dsh/adapter';
 import { PiAdapter } from '../../../src/agent/pi/adapter';
 
 interface FakeChild extends EventEmitter {
@@ -200,5 +201,40 @@ describe('AntigravityAdapter system prompt wiring', () => {
         content: prefixBridgeSystemPrompt('hi', undefined),
       },
     });
+  });
+});
+
+describe('DshAdapter system prompt wiring', () => {
+  function dshAdapter(): DshAdapter {
+    return new DshAdapter({
+      binary: '/usr/local/bin/dsh',
+      profileStateDir: '/tmp/dsh-profile',
+      useStoredCredentials: false,
+    });
+  }
+
+  it('prefixes the stdin task with the identity-aware bridge prompt after setBotIdentity', async () => {
+    const child = fakeChild();
+    spawnMock.spawnProcess.mockReturnValue(child);
+    const adapter = dshAdapter();
+    adapter.setBotIdentity({ openId: 'ou_bot_self', name: 'Bridge' });
+
+    adapter.run({ runId: 'r1', prompt: 'hi', cwd: '/tmp' });
+
+    expect(await readAll(child.stdin)).toBe(
+      prefixBridgeSystemPrompt('hi', { openId: 'ou_bot_self', name: 'Bridge' }),
+    );
+    const args = spawnMock.spawnProcess.mock.calls[0]?.[1] as string[];
+    expect(args[0]).toBe('headless');
+    expect(args[args.length - 1]).toBe('-');
+  });
+
+  it('falls back to the base system prompt when no identity was set', async () => {
+    const child = fakeChild();
+    spawnMock.spawnProcess.mockReturnValue(child);
+
+    dshAdapter().run({ runId: 'r1', prompt: 'hi', cwd: '/tmp' });
+
+    expect(await readAll(child.stdin)).toBe(prefixBridgeSystemPrompt('hi', undefined));
   });
 });

@@ -307,9 +307,10 @@ describe('profile store — Pi profiles', () => {
     expect(loaded?.profiles.pi?.codex).toBeUndefined();
   });
 
-  it('accepts pi and antigravity as --agent kind strings', () => {
+  it('accepts pi, antigravity and dsh as --agent kind strings', () => {
     expect(agentKindFromString('pi')).toBe('pi');
     expect(agentKindFromString('antigravity')).toBe('antigravity');
+    expect(agentKindFromString('dsh')).toBe('dsh');
     expect(agentKindFromString(undefined)).toBeUndefined();
     expect(() => agentKindFromString('gemini')).toThrow(/unsupported agent/);
   });
@@ -347,5 +348,44 @@ describe('profile store — Pi profiles', () => {
 
     const loaded = await loadRootConfig(configPath);
     expect(loaded?.profiles.antigravity?.antigravity).toEqual(saved.profiles.antigravity.antigravity);
+  });
+
+  it('persists the dsh config block across save→load round-trip', async () => {
+    const root = await tmpRoot();
+    const configPath = join(root, 'config.json');
+    const profile = createDefaultProfileConfig({
+      agentKind: 'dsh',
+      accounts: { app },
+      dsh: {
+        binaryPath: '/usr/local/bin/dsh',
+        dshHome: '/home/user/.dsh',
+        inheritDshHome: false,
+        useStoredCredentials: false,
+      },
+    });
+
+    await saveRootConfig(
+      {
+        schemaVersion: 2,
+        activeProfile: 'dsh',
+        preferences: {},
+        profiles: { dsh: profile },
+      },
+      configPath,
+    );
+
+    const saved = JSON.parse(await readFile(configPath, 'utf8')) as {
+      profiles: { dsh: { agentKind: string; dsh?: Record<string, unknown> } };
+    };
+    expect(saved.profiles.dsh.agentKind).toBe('dsh');
+    expect(saved.profiles.dsh.dsh).toEqual({
+      binaryPath: '/usr/local/bin/dsh',
+      dshHome: '/home/user/.dsh',
+      inheritDshHome: false,
+      useStoredCredentials: false,
+    });
+
+    const loaded = await loadRootConfig(configPath);
+    expect(loaded?.profiles.dsh?.dsh).toEqual(saved.profiles.dsh.dsh);
   });
 });

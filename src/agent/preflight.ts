@@ -12,7 +12,8 @@ export type AgentPreflightErrorCode =
   | 'agent-version-check-timeout'
   | 'agent-version-check-signaled'
   | 'agent-version-check-nonzero-exit'
-  | 'agent-version-check-empty-output';
+  | 'agent-version-check-empty-output'
+  | 'agent-headless-unsupported';
 
 export interface AgentPreflightDiagnostic {
   code: AgentPreflightErrorCode;
@@ -261,6 +262,13 @@ export function formatAgentPreflightDiagnostic(diagnostic: AgentPreflightDiagnos
         `✗ 本地 ${diagnostic.agentName} 不可用：\`${command}\` 没有返回版本信息。`,
         '',
         `请确认安装的是受支持的 ${diagnostic.agentName}。`,
+        `错误码：${diagnostic.code}`,
+      ].join('\n');
+    case 'agent-headless-unsupported':
+      return [
+        `✗ 本地 ${diagnostic.agentName} 不支持 bridge 需要的 headless 模式。`,
+        '',
+        `请确认 \`${command}\` 能正常输出帮助，并升级到包含 --json / --session-id / --permission-mode / --approval-policy 的版本。`,
         `错误码：${diagnostic.code}`,
       ].join('\n');
   }

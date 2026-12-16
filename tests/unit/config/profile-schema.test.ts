@@ -635,7 +635,7 @@ describe('profile schema — Pi', () => {
   it('rejects unknown agent kinds with the full list', () => {
     expect(() =>
       normalizeProfileConfig({ ...piProfile, schemaVersion: 2, agentKind: 'gemini' }),
-    ).toThrow(/agentKind must be claude, codex, pi or antigravity/);
+    ).toThrow(/agentKind must be claude, codex, pi, antigravity or dsh/);
   });
 });
 
@@ -680,6 +680,65 @@ describe('profile schema — Antigravity', () => {
     expect(cfg.antigravity).toEqual({
       binaryPath: '/usr/local/bin/agy',
       settingsPath: '/tmp/agy-settings.json',
+    });
+  });
+});
+
+describe('profile schema — DSH', () => {
+  const dshProfile = {
+    agentKind: 'dsh' as const,
+    accounts: { app },
+    dsh: { binaryPath: '/usr/local/bin/dsh' },
+  };
+
+  it('creates a DSH profile with binaryPath, inherited home, stored credentials and full access', () => {
+    const cfg = createDefaultProfileConfig(dshProfile);
+
+    expect(cfg.agentKind).toBe('dsh');
+    expect(cfg.dsh).toEqual({
+      binaryPath: '/usr/local/bin/dsh',
+      inheritDshHome: true,
+      useStoredCredentials: true,
+    });
+    expect(cfg.codex).toBeUndefined();
+    expect(cfg.permissions).toMatchObject({ defaultAccess: 'full', maxAccess: 'full' });
+  });
+
+  it('requires the dsh config block for a DSH profile', () => {
+    expect(() =>
+      normalizeProfileConfig({
+        ...dshProfile,
+        schemaVersion: 2,
+        dsh: undefined,
+      }),
+    ).toThrow(/dsh profile requires dsh configuration/);
+  });
+
+  it('rejects a blank dsh binaryPath', () => {
+    expect(() =>
+      createDefaultProfileConfig({
+        ...dshProfile,
+        dsh: { binaryPath: '   ' },
+      }),
+    ).toThrow(/dsh\.binaryPath/);
+  });
+
+  it('normalizes optional dshHome, inheritDshHome and useStoredCredentials', () => {
+    const cfg = createDefaultProfileConfig({
+      ...dshProfile,
+      dsh: {
+        binaryPath: '/usr/local/bin/dsh',
+        dshHome: '  /home/user/.dsh  ',
+        inheritDshHome: false,
+        useStoredCredentials: false,
+      },
+    });
+
+    expect(cfg.dsh).toEqual({
+      binaryPath: '/usr/local/bin/dsh',
+      dshHome: '/home/user/.dsh',
+      inheritDshHome: false,
+      useStoredCredentials: false,
     });
   });
 });

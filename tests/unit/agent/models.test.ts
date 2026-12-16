@@ -75,3 +75,16 @@ describe('Antigravity model catalog', () => {
     expect(modelLabel('antigravity', 'gemini-4-hydrogen-high')).toBe('Gemini 4 Hydrogen (High)');
   });
 });
+
+describe('DSH model catalog', () => {
+  it('offers only the default sentinel, since DSH resolves its model from its own profile', () => {
+    expect(supportedModels('dsh')).toEqual([{ value: DEFAULT_MODEL, label: expect.any(String) }]);
+  });
+
+  it('coerces cross-agent leftovers and never forwards one as a model flag', () => {
+    expect(resolveModelArg('dsh', undefined)).toBeUndefined();
+    expect(resolveModelArg('dsh', 'deepseek-flash')).toBeUndefined();
+    expect(normalizeModelSelection('dsh', 'claude-opus-4-8')).toBe(DEFAULT_MODEL);
+    expect(modelLabel('dsh', undefined)).toContain('跟随默认');
+  });
+});

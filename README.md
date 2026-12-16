@@ -1,6 +1,6 @@
 # lark-channel-bridge
 
-A lightweight bot that bridges Feishu / Lark messenger with your local Claude Code, Codex CLI, Pi or Antigravity. Run one command, scan a QR code to bind a PersonalAgent app, and talk to your local coding agent from chat.
+A lightweight bot that bridges Feishu / Lark messenger with your local Claude Code, Codex CLI, Pi, Antigravity or DeepSeek Harness (DSH). Run one command, scan a QR code to bind a PersonalAgent app, and talk to your local coding agent from chat.
 
 [中文 README](./README.zh.md)
 
@@ -8,7 +8,7 @@ For a product walkthrough, see the [Feishu document](https://larkcommunity.feish
 
 ## What it does
 
-- Forwards Feishu / Lark messages to a local Claude Code, Codex CLI, Pi or Antigravity agent. Send a DM directly, or `@bot` in a group.
+- Forwards Feishu / Lark messages to a local Claude Code, Codex CLI, Pi, Antigravity or DSH agent. Send a DM directly, or `@bot` in a group.
 - **Streaming card**: text replies and tool calls update on one Lark card in real time.
 - **COT process messages**: optionally send a process message with agent progress text and tool calls, then send the final answer separately.
 - **Session continuity**: each chat, topic, or document comment thread keeps its own session.
@@ -25,6 +25,7 @@ For a product walkthrough, see the [Feishu document](https://larkcommunity.feish
   - Codex CLI: `codex`, see https://developers.openai.com/codex/cli
   - Pi: `pi`, see https://pi.dev
   - Antigravity: `agy`, see https://antigravity.google/docs/getting-started
+  - DeepSeek Harness (DSH): `dsh`, with the `dsh headless --json` surface
 - A Feishu / Lark **PersonalAgent** app. The first-run QR wizard can create and bind one for you.
 
 ## Install
@@ -90,15 +91,16 @@ Platform mapping:
 
 Daemon logs are under `~/.lark-channel/profiles/<profile>/logs/daemon/`.
 
-### Multiple profiles: Claude, Codex, Pi and Antigravity
+### Multiple profiles: Claude, Codex, Pi, Antigravity and DSH
 
-By default, the bridge starts with the currently selected profile. Use `profile use <name>` to change it. Each profile keeps its own app credentials, sessions, working directories, and logs. Create multiple profiles only when you need to connect multiple PersonalAgent apps, or run Claude and Codex as separate bots:
+By default, the bridge starts with the currently selected profile. Use `profile use <name>` to change it. Each profile keeps its own app credentials, sessions, working directories, and logs. Create multiple profiles only when you need to connect multiple PersonalAgent apps, or run Claude, Codex, Pi, Antigravity and DSH as separate bots:
 
 ```bash
 lark-channel-bridge start --profile claude --agent claude
 lark-channel-bridge start --profile codex --agent codex
 lark-channel-bridge start --profile pi --agent pi
 lark-channel-bridge start --profile antigravity --agent antigravity
+lark-channel-bridge start --profile dsh --agent dsh
 ```
 
 For example, to restart only the Codex bot:
@@ -113,20 +115,21 @@ lark-channel-bridge status --profile codex
 ### Host CLI
 
 ```text
-lark-channel-bridge run [--profile <name>] [--agent claude|codex|pi|antigravity] [--workspace <path>] [-c <config>]
-lark-channel-bridge migrate [--profile <name>] [--agent claude|codex|pi|antigravity]
+lark-channel-bridge run [--profile <name>] [--agent claude|codex|pi|antigravity|dsh] [--workspace <path>] [-c <config>]
+lark-channel-bridge migrate [--profile <name>] [--agent claude|codex|pi|antigravity|dsh]
 lark-channel-bridge ps
 lark-channel-bridge kill <id|#>
 lark-channel-bridge --help
 ```
 
-`profile use <name>` changes the profile used by later default starts. Use these profile management commands when running separate Claude / Codex bots, connecting multiple PersonalAgent apps, or doing scripted deployment:
+`profile use <name>` changes the profile used by later default starts. Use these profile management commands when running separate Claude / Codex / Pi / DSH bots, connecting multiple PersonalAgent apps, or doing scripted deployment:
 
 ```bash
 lark-channel-bridge profile create claude --agent claude
 lark-channel-bridge profile create codex --agent codex
 lark-channel-bridge profile create pi --agent pi
 lark-channel-bridge profile create antigravity --agent antigravity
+lark-channel-bridge profile create dsh --agent dsh
 lark-channel-bridge profile list
 lark-channel-bridge profile use <name>
 lark-channel-bridge profile remove <name>
@@ -216,11 +219,11 @@ This is a profile-field snippet. Do not replace the whole `config.json` with it;
 
 Mode mapping:
 
-| Bridge access | Claude permission mode | Codex mode | Pi | Antigravity (`agy`) |
-|---|---|---|---|---|
-| `full` | `bypassPermissions` | `danger-full-access` | default tools (`read`, `bash`, `edit`, `write`) | `--dangerously-skip-permissions` |
-| `workspace` | `acceptEdits` | `workspace-write` | default tools (`read`, `bash`, `edit`, `write`) | `--mode accept-edits` |
-| `read-only` | `plan` | `read-only` | `--tools read,grep,find,ls` | `--mode plan` |
+| Bridge access | Claude permission mode | Codex mode | Pi | Antigravity (`agy`) | DSH (`dsh headless`) |
+|---|---|---|---|---|---|
+| `full` | `bypassPermissions` | `danger-full-access` | default tools (`read`, `bash`, `edit`, `write`) | `--dangerously-skip-permissions` | `--permission-mode danger-full-access` |
+| `workspace` | `acceptEdits` | `workspace-write` | default tools (`read`, `bash`, `edit`, `write`) | `--mode accept-edits` | `--permission-mode workspace-write` |
+| `read-only` | `plan` | `read-only` | `--tools read,grep,find,ls` | `--mode plan` | `--permission-mode read-only` |
 
 Pi has no sandbox flag of its own, so the bridge enforces `read-only` by narrowing Pi's tool allowlist to read-only inspection tools.
 
@@ -248,6 +251,28 @@ The model picker offers only `跟随默认` for Pi: Pi resolves `--model` agains
 ### Antigravity profile settings
 
 An `antigravity` profile stores the resolved `agy` binary path (overrideable via `LARK_CHANNEL_ANTIGRAVITY_BIN`) and inherits `~/.gemini/antigravity-cli` by default so your existing Antigravity login and settings are reused. You can optionally set `antigravity.settingsPath` to pass `--settings <path>` per run.
+
+### DSH profile settings
+
+A `dsh` profile stores the resolved `dsh` binary path (overrideable via `LARK_CHANNEL_DSH_BIN`) and inherits the user's `$DSH_HOME` (default `~/.dsh`) so existing DSH sessions, settings and sign-in are reused. Each run invokes `dsh headless --json`; the DSH session id becomes the bridge's `threadId` for continuation.
+
+```json
+{
+  "dsh": {
+    "binaryPath": "/usr/local/bin/dsh",
+    "dshHome": "/Users/me/.dsh",
+    "inheritDshHome": true,
+    "useStoredCredentials": true
+  }
+}
+```
+
+- `dshHome` sets `DSH_HOME` for the spawned process.
+- `inheritDshHome: false` isolates the profile under `~/.lark-channel/profiles/<profile>/dsh-home`.
+- `useStoredCredentials` defaults to `true`: a per-run temporary patch restores DSH's saved sign-in (`credentials`, `authorization`, `deepseek-account`), matching how the other agents reuse local logins. Set it to `false` to keep the headless default: `DEEPSEEK_API_KEY` from the launch environment, then `<cwd>/.env`, then `$DSH_HOME/.env`.
+- The bridge maps access to DSH permission presets (`read-only` / `workspace-write` / `danger-full-access`) and always passes `--approval-policy never`: headless has no approval interaction, so calls that need approval are denied.
+- The model picker offers only `跟随默认`; the model comes from DSH's own profile configuration (`agent-default-model`).
+- A stale DSH session id automatically falls back to a fresh session instead of failing forever.
 
 The legacy `sandbox` field is still readable for old configs. After the bridge saves the profile, it migrates that setting to canonical `permissions`.
 

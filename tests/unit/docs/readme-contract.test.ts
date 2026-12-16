@@ -19,6 +19,7 @@ describe('README runtime contract', () => {
       'profile remove',
       '--purge --yes',
       '--include-secrets --yes',
+      'LARK_CHANNEL_DSH_BIN',
       'lark-cli identity policy',
       'profile-local lark-cli directory',
       'lark-cli 身份策略',

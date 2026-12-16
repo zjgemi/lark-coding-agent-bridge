@@ -60,11 +60,20 @@ const ANTIGRAVITY_MODELS: ModelOption[] = [
   { value: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen (Low)' },
 ];
 
+/**
+ * DSH resolves its model through the composed `agent-default-model` row, and
+ * its picker is not a single `--model` flag. The bridge therefore offers only
+ * the default sentinel: DSH picks per its own profile configuration.
+ */
+const DSH_MODELS: ModelOption[] = [{ value: DEFAULT_MODEL, label: '跟随默认（不指定）' }];
+
 /** The model picker options for a profile's agent kind. */
 export function supportedModels(agentKind: AgentKind): ModelOption[] {
   switch (agentKind) {
     case 'antigravity':
       return ANTIGRAVITY_MODELS;
+    case 'dsh':
+      return DSH_MODELS;
     case 'codex':
       return CODEX_MODELS;
     case 'pi':

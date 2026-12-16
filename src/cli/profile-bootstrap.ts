@@ -16,6 +16,7 @@ export interface BootstrapProfileInput {
   codexBinaryPath?: string;
   piBinaryPath?: string;
   antigravityBinaryPath?: string;
+  dshBinaryPath?: string;
   profileDir?: string;
 }
 
@@ -37,6 +38,10 @@ export async function createBootstrapProfileConfig(
     input.agentKind === 'antigravity'
       ? await createBootstrapAntigravityConfig(input.antigravityBinaryPath)
       : undefined;
+  const dsh =
+    input.agentKind === 'dsh'
+      ? await createBootstrapDshConfig(input.dshBinaryPath)
+      : undefined;
   const profile = createDefaultProfileConfig({
     agentKind: input.agentKind,
     accounts: input.accounts,
@@ -45,6 +50,7 @@ export async function createBootstrapProfileConfig(
     ...(codex ? { codex } : {}),
     ...(pi ? { pi } : {}),
     ...(antigravity ? { antigravity } : {}),
+    ...(dsh ? { dsh } : {}),
   });
   if (workspace) {
     profile.workspaces = {
@@ -84,12 +90,17 @@ export async function createBootstrapAntigravityConfig(binaryPath: string | unde
   return { binaryPath: await resolveBootstrapBinary('antigravity', 'Antigravity', command) };
 }
 
+export async function createBootstrapDshConfig(binaryPath: string | undefined) {
+  const command = binaryPath ?? process.env.LARK_CHANNEL_DSH_BIN ?? 'dsh';
+  return { binaryPath: await resolveBootstrapBinary('dsh', 'DeepSeek Harness', command) };
+}
+
 /**
  * Resolve the agent binary for a freshly bootstrapped profile, raising a
  * preflight diagnostic (rather than a bare ENOENT) when it can't be found.
  */
 async function resolveBootstrapBinary(
-  agentId: 'codex' | 'pi' | 'antigravity',
+  agentId: 'codex' | 'pi' | 'antigravity' | 'dsh',
   agentName: string,
   command: string,
 ): Promise<string> {

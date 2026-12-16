@@ -17,10 +17,10 @@ import {
  * A local CLI coding agent the bridge can drive. Each kind gets its own
  * adapter under `src/agent/<kind>/` and its own config block on the profile.
  */
-export type AgentKind = 'claude' | 'codex' | 'pi' | 'antigravity';
+export type AgentKind = 'claude' | 'codex' | 'pi' | 'antigravity' | 'dsh';
 
 /** Every supported agent kind, in the order the pickers present them. */
-export const AGENT_KINDS: readonly AgentKind[] = ['claude', 'codex', 'pi', 'antigravity'];
+export const AGENT_KINDS: readonly AgentKind[] = ['claude', 'codex', 'pi', 'antigravity', 'dsh'];
 
 /** Human-facing name for an agent kind, for CLI output and error messages. */
 export const AGENT_DISPLAY_NAMES: Record<AgentKind, string> = {
@@ -28,11 +28,18 @@ export const AGENT_DISPLAY_NAMES: Record<AgentKind, string> = {
   codex: 'Codex CLI',
   pi: 'Pi',
   antigravity: 'Antigravity',
+  dsh: 'DeepSeek Harness',
 };
 
 /** Runtime guard for values read back from config/registry/lock files. */
 export function isAgentKind(value: unknown): value is AgentKind {
-  return value === 'claude' || value === 'codex' || value === 'pi' || value === 'antigravity';
+  return (
+    value === 'claude' ||
+    value === 'codex' ||
+    value === 'pi' ||
+    value === 'antigravity' ||
+    value === 'dsh'
+  );
 }
 
 export type SandboxMode = CodexSandboxMode;
@@ -113,6 +120,31 @@ export interface AntigravityConfig {
   mode?: number;
   /** Optional settings JSON path or inline JSON passed via `--settings`. */
   settingsPath?: string;
+}
+
+/**
+ * DSH (`dsh` CLI, DeepSeek Harness) profile settings. Inherits the user's
+ * `$DSH_HOME` (default `~/.dsh`) by default so existing DSH sessions, settings
+ * and saved sign-in are reused.
+ */
+export interface DshConfig {
+  binaryPath: string;
+  realpath?: string;
+  version?: string;
+  sha256?: string;
+  owner?: number;
+  mode?: number;
+  /** Explicit `DSH_HOME` to hand the child; unset uses the environment default. */
+  dshHome?: string;
+  /** When false, isolate the profile under `<profileDir>/dsh-home`. */
+  inheritDshHome?: boolean;
+  /**
+   * Restore DSH's stored credentials for each headless run. The shipped
+   * headless profile disables them; the bridge enables the documented patch
+   * rows so a user's DSH sign-in works like the other agents' logins.
+   * Default true.
+   */
+  useStoredCredentials?: boolean;
 }
 
 export interface AttachmentConfig {
@@ -226,6 +258,7 @@ export interface ProfileConfig {
   codex?: CodexConfig;
   pi?: PiConfig;
   antigravity?: AntigravityConfig;
+  dsh?: DshConfig;
   attachments: AttachmentConfig;
   comments: CommentConfig;
   /** In-meeting agent settings. See {@link MeetingConfig}. */
@@ -272,6 +305,7 @@ export interface CreateDefaultProfileConfigInput {
   codex?: CodexConfig;
   pi?: PiConfig;
   antigravity?: AntigravityConfig;
+  dsh?: DshConfig;
   secrets?: SecretsConfig;
 }
 
@@ -309,6 +343,7 @@ export function normalizeProfileConfig(input: unknown): ProfileConfig {
     codex?: CodexConfig & { flags?: unknown };
     pi?: PiConfig & { flags?: unknown };
     antigravity?: AntigravityConfig;
+    dsh?: DshConfig;
     attachments?: Partial<AttachmentConfig>;
     comments?: unknown;
     meeting?: unknown;
@@ -319,7 +354,7 @@ export function normalizeProfileConfig(input: unknown): ProfileConfig {
     throw new Error('profile schemaVersion must be 2');
   }
   if (!isAgentKind(raw.agentKind)) {
-    throw new Error('agentKind must be claude, codex, pi or antigravity');
+    throw new Error('agentKind must be claude, codex, pi, antigravity or dsh');
   }
   const accounts = normalizeAccounts(raw.accounts);
   if (raw.agentKind === 'codex' && !raw.codex) {
@@ -330,6 +365,9 @@ export function normalizeProfileConfig(input: unknown): ProfileConfig {
   }
   if (raw.agentKind === 'antigravity' && !raw.antigravity) {
     throw new Error('antigravity profile requires antigravity configuration');
+  }
+  if (raw.agentKind === 'dsh' && !raw.dsh) {
+    throw new Error('dsh profile requires dsh configuration');
   }
 
   const preferences = normalizePreferences(raw.preferences);
@@ -362,6 +400,7 @@ export function normalizeProfileConfig(input: unknown): ProfileConfig {
     ...(raw.codex ? { codex: normalizeCodex(raw.codex) } : {}),
     ...(raw.pi ? { pi: normalizePi(raw.pi) } : {}),
     ...(raw.antigravity ? { antigravity: normalizeAntigravity(raw.antigravity) } : {}),
+    ...(raw.dsh ? { dsh: normalizeDsh(raw.dsh) } : {}),
     attachments: {
       maxCount: numberOr(raw.attachments?.maxCount, 10),
       maxBytes: numberOr(raw.attachments?.maxBytes, 100 * 1024 * 1024),
@@ -503,6 +542,22 @@ function normalizeAntigravity(input: AntigravityConfig): AntigravityConfig {
     ...(typeof input.settingsPath === 'string' && input.settingsPath.trim()
       ? { settingsPath: input.settingsPath.trim() }
       : {}),
+  };
+}
+
+function normalizeDsh(input: DshConfig): DshConfig {
+  return {
+    binaryPath: requireBinaryPath(input.binaryPath, 'dsh'),
+    ...(typeof input.realpath === 'string' ? { realpath: input.realpath } : {}),
+    ...(typeof input.version === 'string' ? { version: input.version } : {}),
+    ...(typeof input.sha256 === 'string' ? { sha256: input.sha256 } : {}),
+    ...(typeof input.owner === 'number' ? { owner: input.owner } : {}),
+    ...(typeof input.mode === 'number' ? { mode: input.mode } : {}),
+    ...(typeof input.dshHome === 'string' && input.dshHome.trim()
+      ? { dshHome: input.dshHome.trim() }
+      : {}),
+    inheritDshHome: input.inheritDshHome !== false,
+    useStoredCredentials: input.useStoredCredentials !== false,
   };
 }
 

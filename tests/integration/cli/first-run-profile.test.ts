@@ -295,6 +295,70 @@ describe('first-run profile bootstrap', () => {
     }
   });
 
+  it('bootstraps a DSH profile by resolving the dsh binary', async () => {
+    const root = await makeRoot();
+    const dsh = await writeVersionExecutable(root, 'dsh', '0.3.0-rc.2');
+    const oldDsh = process.env.LARK_CHANNEL_DSH_BIN;
+    process.env.LARK_CHANNEL_DSH_BIN = process.platform === 'win32' ? dsh : 'dsh';
+    const oldPath = process.env.PATH;
+    process.env.PATH = root;
+    try {
+      const profile = await createBootstrapProfileConfig({
+        agentKind: 'dsh',
+        accounts: { app: { id: 'cli_dsh', secret: '${APP_SECRET}', tenant: 'feishu' } },
+      });
+
+      expect(profile.agentKind).toBe('dsh');
+      expect(profile.dsh?.binaryPath).toBe(dsh);
+      expect(profile.codex).toBeUndefined();
+      expect(profile.pi).toBeUndefined();
+      expect(profile.antigravity).toBeUndefined();
+    } finally {
+      process.env.PATH = oldPath;
+      if (oldDsh === undefined) {
+        delete process.env.LARK_CHANNEL_DSH_BIN;
+      } else {
+        process.env.LARK_CHANNEL_DSH_BIN = oldDsh;
+      }
+    }
+  });
+
+  it('detects an installed dsh binary alongside the other agents', async () => {
+    const root = await makeRoot();
+    const dsh = await writeVersionExecutable(root, 'dsh', '0.3.0-rc.2');
+    const oldPath = process.env.PATH;
+    const keys = {
+      claude: 'LARK_CHANNEL_CLAUDE_BIN',
+      codex: 'LARK_CHANNEL_CODEX_BIN',
+      pi: 'LARK_CHANNEL_PI_BIN',
+      antigravity: 'LARK_CHANNEL_ANTIGRAVITY_BIN',
+      dsh: 'LARK_CHANNEL_DSH_BIN',
+    } as const;
+    const olds = {
+      claude: process.env.LARK_CHANNEL_CLAUDE_BIN,
+      codex: process.env.LARK_CHANNEL_CODEX_BIN,
+      pi: process.env.LARK_CHANNEL_PI_BIN,
+      antigravity: process.env.LARK_CHANNEL_ANTIGRAVITY_BIN,
+      dsh: process.env.LARK_CHANNEL_DSH_BIN,
+    };
+    process.env.PATH = root;
+    process.env.LARK_CHANNEL_CLAUDE_BIN = 'missing-claude';
+    process.env.LARK_CHANNEL_CODEX_BIN = 'missing-codex';
+    process.env.LARK_CHANNEL_PI_BIN = 'missing-pi';
+    process.env.LARK_CHANNEL_ANTIGRAVITY_BIN = 'missing-agy';
+    process.env.LARK_CHANNEL_DSH_BIN = process.platform === 'win32' ? dsh : 'dsh';
+    try {
+      await expect(detectInstalledAgents()).resolves.toEqual([{ kind: 'dsh', binaryPath: dsh }]);
+    } finally {
+      process.env.PATH = oldPath;
+      for (const name of Object.keys(keys) as Array<keyof typeof keys>) {
+        const value = olds[name];
+        if (value === undefined) delete process.env[keys[name]];
+        else process.env[keys[name]] = value;
+      }
+    }
+  });
+
   it('resolves Windows-style PATHEXT command shims from PATH', async () => {
     const root = await makeRoot();
     await writeExecutable(root, 'codex.cmd', '@echo off\r\necho codex 1.2.3\r\n');

@@ -2,12 +2,13 @@ import type { AccessMode } from '../config/permissions';
 import type { ProfileConfig } from '../config/profile-schema';
 import { BRIDGE_SYSTEM_PROMPT } from './bridge-system-prompt';
 
-export type AgentCapabilityId = 'claude' | 'codex' | 'pi' | 'antigravity';
+export type AgentCapabilityId = 'claude' | 'codex' | 'pi' | 'antigravity' | 'dsh';
 export type AgentSessionKind =
   | 'claude-session'
   | 'codex-thread'
   | 'pi-session'
-  | 'antigravity-session';
+  | 'antigravity-session'
+  | 'dsh-session';
 export type PromptInjectionMode = 'append-system-prompt' | 'stdin-prefix';
 
 export interface AgentCapability {
@@ -110,6 +111,29 @@ export function antigravityCapability(
 }
 
 /**
+ * DeepSeek Harness (`dsh headless`) resumes by session id (`--session-id`),
+ * keeps its transcripts under `$DSH_HOME`, and takes the bridge system prompt
+ * prefixed into the stdin task (the headless CLI has no system-prompt flag).
+ */
+export function dshCapability(profile: Pick<ProfileConfig, 'permissions'>): AgentCapability {
+  const maxAccess = profile.permissions.maxAccess;
+  return {
+    agentId: 'dsh',
+    sessionKind: 'dsh-session',
+    promptInjection: 'stdin-prefix',
+    systemPrompt: BRIDGE_SYSTEM_PROMPT,
+    supportsNativeHistory: true,
+    callback: {
+      marker: '__bridge_cb',
+      legacyMarkers: [],
+    },
+    permissions: {
+      maxAccess,
+    },
+  };
+}
+
+/**
  * The single place that maps a profile's agent kind to its capability, so
  * callers never have to re-derive it with a ternary (and can't forget a new
  * agent kind when one is added).
@@ -118,6 +142,8 @@ export function capabilityForProfile(profile: Pick<ProfileConfig, 'agentKind' | 
   switch (profile.agentKind) {
     case 'antigravity':
       return antigravityCapability(profile);
+    case 'dsh':
+      return dshCapability(profile);
     case 'codex':
       return codexCapability(profile);
     case 'pi':
@@ -129,7 +155,7 @@ export function capabilityForProfile(profile: Pick<ProfileConfig, 'agentKind' | 
 
 /**
  * True when the agent identifies its resumable conversation by a thread/session
- * id stored on the session catalog (`codex`, `pi`, `antigravity`) rather than by Claude Code's
+ * id stored on the session catalog (`codex`, `pi`, `antigravity`, `dsh`) rather than by Claude Code's
  * session-id store. Those agents resume through `AgentRunOptions.threadId`.
  */
 export function usesThreadSession(

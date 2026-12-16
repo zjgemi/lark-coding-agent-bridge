@@ -60,6 +60,7 @@ type StoredProfileConfig = Pick<
   | 'codex'
   | 'pi'
   | 'antigravity'
+  | 'dsh'
   | 'attachments'
   | 'comments'
   | 'meeting'
@@ -101,6 +102,7 @@ function serializeProfileConfig(profile: ProfileConfig): StoredProfileConfig {
     ...(profile.codex ? { codex: profile.codex } : {}),
     ...(profile.pi ? { pi: profile.pi } : {}),
     ...(profile.antigravity ? { antigravity: profile.antigravity } : {}),
+    ...(profile.dsh ? { dsh: profile.dsh } : {}),
     attachments: profile.attachments,
     comments: {},
     meeting: profile.meeting,

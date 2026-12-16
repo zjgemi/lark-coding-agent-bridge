@@ -558,7 +558,7 @@ async function handleResume(args: string, ctx: CommandContext): Promise<void> {
     return;
   }
 
-  // Thread-based agents (codex, pi, antigravity) resume by an opaque id kept on the session
+  // Thread-based agents (codex, pi, antigravity, dsh) resume by an opaque id kept on the session
   // catalog instead of Claude Code's session store.
   if (ctx.controls.profileConfig.agentKind !== 'claude') {
     const agentKind = ctx.controls.profileConfig.agentKind;
@@ -567,8 +567,8 @@ async function handleResume(args: string, ctx: CommandContext): Promise<void> {
       ctx.sessionCatalog && identity
         ? ctx.sessionCatalog.activeFor(identity)
         : undefined;
-    // Only Codex exposes a history listing; Pi sessions are offered by their
-    // catalog id (the active one), since Pi's session store is per agent dir.
+    // Only Codex exposes a history listing; the other agents offer their
+    // catalog id (the active one), since their session stores live outside the bridge.
     const history =
       identity && agentKind === 'codex' ? await listCodexResumeHistory(ctx, cwd, limit) : [];
     if (history.length > 0 && identity) {
@@ -798,6 +798,13 @@ function runtimeAccessStatus(
         label: 'access',
         value: `${profileConfig.permissions.defaultAccess}/${profileConfig.permissions.maxAccess}`,
       };
+    case 'dsh':
+      // DSH maps the bridge access mode to a native permission preset
+      // (read-only / workspace-write / danger-full-access).
+      return {
+        label: 'access',
+        value: `${profileConfig.permissions.defaultAccess}/${profileConfig.permissions.maxAccess}`,
+      };
     case 'codex':
       return {
         label: 'sandbox',
@@ -842,7 +849,7 @@ async function handleStatus(_args: string, ctx: CommandContext): Promise<void> {
   const cwd = effectiveWorkspaceCwd(ctx);
   const sess = ctx.sessions.getRaw(ctx.scope);
   const isCodex = ctx.controls.profileConfig.agentKind === 'codex';
-  // Agents that resume by catalog id (codex, pi, antigravity) report the stored thread id
+  // Agents that resume by catalog id (codex, pi, antigravity, dsh) report the stored thread id
   // instead of a Claude Code session id.
   const usesCatalog = ctx.controls.profileConfig.agentKind !== 'claude';
   const catalogEntry =
